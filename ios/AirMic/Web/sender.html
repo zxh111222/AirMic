@@ -62,7 +62,7 @@
       <label for="micInput">麦克风</label>
       <div class="select-wrap"><select id="micInput"><option value="">跟随系统默认输入</option></select><i data-icon="chevron-down"></i></div>
     </div>
-    <div class="preference-row"><span>传输格式</span><span>48 kHz · 16 bit · 单声道</span></div>
+    <div class="preference-row"><span>传输格式</span><span id="audioFormat">48 kHz · 16 bit · 单声道</span></div>
     <div class="preference-row"><span>接收地址</span><span id="address"></span></div>
     <div class="preference-row" id="stats" hidden><span>网络往返</span><span id="latency"></span></div>
     <p id="privacy">仅在你点按开始后使用麦克风。声桥不会保存录音。网页传音期间请保持前台。</p>
@@ -80,5 +80,5 @@
   </div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="icons.js"></script><script src="common.js"></script><script src="pcm.js"></script><script src="transport.js"></script><script src="sender.js"></script>
+<script src="icons.js"></script><script src="common.js"></script><script src="pcm.js"></script><script src="sealed.js"></script><script src="transport.js"></script><script src="sender.js"></script>
 </body></html>

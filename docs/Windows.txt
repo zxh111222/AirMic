@@ -1,4 +1,4 @@
-声桥 AirMic 1.0.0  |  Windows
+声桥 AirMic 1.1.0  |  Windows
 
 请完整解压，保持 AirMic.exe、WebView2Loader.dll、AirMic.apk 和 licenses 文件夹在一起。
 大多数电脑请选 x64，Windows on Arm 可选 arm64。请核对发布文件的 SHA-256。
@@ -21,12 +21,18 @@ https://vb-audio.com/Cable/
 4. 打开 ChatGPT 桌面端的 Skydive，选择麦克风并允许访问。用完后在两边都停止。
 
 跨网连接
-两端装好 Tailscale 并登录同一专用网络。接收端点电脑名旁的「局域网 → 跨网连接」。
+Cloudflare 方式无须在发送端安装 VPN。点电脑名旁的网络，选择「Cloudflare」。
+固定域名由控制台管理时，将空闲子域名的服务设为 http://127.0.0.1:47689，连接器与声桥在同一台接收电脑运行。
+本机专用配置会自动启动连接器。也可申请临时地址。首次按需下载的 cloudflared 为官方 x64 版本，ARM 电脑需要 x64 仿真。
+确认公网验证通过，在设备间私下传递完整链接或扫码，不接受六位码。
+https://github.com/zxh111222/AirMic/blob/main/docs/Cloudflare.md
+
+使用 Tailscale 时，两端安装并登录同一专用网络。接收端点电脑名旁的「局域网 → Tailscale」。
 刷新并选择与 Tailscale 一致的 100.x 地址，应用后重新复制配对链接。
 手机可用移动数据或其他 Wi-Fi。接收端保持开机，可在「设置 → 网络与电源」中打开「保持电脑唤醒」并最小化。
 无需把端口转发到公网。仅在可信的网络中允许声桥的入站连接。
 https://tailscale.com/download
 
-原生 App 会核对配对链接里的证书指纹。浏览器无法核对本机证书时请取消访问，改用原生端或受信任的网页 HTTPS。
+私网下原生 App 会核对配对链接里的证书指纹。浏览器无法核对本机证书时请取消访问，改用原生端或受信任的网页 HTTPS。
 退出接收端、换码或在电脑上断开后请重新配对。桌面程序使用系统 WebView2，音频经加密连接实时传输。
 交付时已完成两种架构交叉编译、静态检查及压缩包检查，未在真实 Windows 主机或 VB-CABLE 上运行。

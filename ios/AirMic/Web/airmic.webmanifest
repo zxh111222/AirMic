@@ -3,7 +3,7 @@
   "name": "声桥 AirMic",
   "short_name": "声桥",
   "lang": "zh-CN",
-  "description": "在局域网或 Tailscale 专用网络中，将麦克风声音实时传给电脑",
+  "description": "通过局域网、Cloudflare 或 Tailscale 将麦克风声音实时传给电脑",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

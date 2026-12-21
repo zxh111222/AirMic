@@ -64,13 +64,18 @@ function device(st=state){
 }
 function render(st){
   state=st;
-  const route=device(),onAir=!!st.peer,off=st.disabled,alone=st.config.network==='127.0.0.1';
+  const cloud=st.cloud||{},overCloud=!!cloud.mode;
+  const route=device(),onAir=!!st.peer,off=st.disabled,alone=!overCloud&&st.config.network==='127.0.0.1';
   const base=st.link.split('/#')[0],paused=st.audio.paused;
   const waiting=onAir&&(st.audio.ageMs>1200||st.audio.ageMs<0&&st.duration>=2)&&!paused;
   const silent=st.muted||paused||st.config.gain===0;
   const quiet=onAir&&!waiting&&!silent&&st.audio.quietMs>=4500;
   let title='等待连接',sub='手机扫码，或在其他电脑上打开配对链接。';
   if(off){title='已暂停接收';sub='重新开启后，设备才能连接。'}
+  else if(overCloud&&st.offline){
+    title=cloud.phase==='error'?'连接未就绪':cloud.phase==='installing'?'准备连接器':cloud.phase==='checking'?'验证公网地址':'正在连接';
+    sub=cloud.note||'正在启动 Cloudflare Tunnel…';
+  }
   else if(st.offline){title='跨网已断开';sub='重新连接 Tailscale，或切换到局域网。'}
   else if(st.testing){title='检查音频回路';sub='正在验证虚拟麦克风的输入信号。'}
   else if(onAir){
@@ -80,9 +85,17 @@ function render(st){
   }
   else if(!route){title='设置麦克风';sub=st.os==='windows'?'请先安装 VB-CABLE，再刷新设备。':'请选择一个虚拟音频设备来接收声音。'}
   else if(st.muted){sub='接收端已静音，取消静音后才能传入声音。'}
+  else if(overCloud)sub='手机用流量或其他 Wi-Fi 扫码，即可传音。';
   text('headline',title);text('subhead',sub);
   $('dot').className='dot '+(off?'off':st.offline||silent||waiting||quiet?'muted':onAir?'live':'');
-  text('hostName',st.host+'  ·  '+(isRemote(st)?'跨网':'局域网'));text('lanURL',base);
+  text('hostName',st.host+'  ·  '+(overCloud?'Cloudflare':isRemote(st)?'Tailscale':'局域网'));text('lanURL',base||cloud.host||'等待连接');
+  text('addressTip',overCloud?'点上方地址复制完整配对链接，仅分享给自己的设备。':'在浏览器中打开此地址，输入主界面的六位配对码。');
+  $('lanURL').disabled=st.offline;
+  show('localCert',!overCloud);show('lanCert',!overCloud);show('webGuide',!overCloud);
+  show('pinCaption',!overCloud);show('pin',!overCloud);show('cloudBadge',overCloud);
+  text('cloudLabel',cloud.mode==='quick'?'临时加密链接':cloud.host||'加密配对');
+  $('rotate').title=overCloud?'更新二维码并使旧链接失效':'更新二维码与配对码';
+  $('rotate').setAttribute('aria-label',overCloud?'更新配对链接':'更新配对码');
   text('deviceName',route?.name||'选择虚拟音频设备');
   text('pin',st.pin.slice(0,3)+' '+st.pin.slice(3));
   const blocked=off||!route||st.offline;
@@ -90,7 +103,7 @@ function render(st){
   show('waitingPanel',!onAir&&!blocked);show('connectedPanel',onAir);show('offPanel',!onAir&&blocked);
   if(blocked){
     icon('offIcon',off?'power':'cable');
-    text('offAction',off?'继续接收':st.offline?'选择网络':'查看设置');
+    text('offAction',off?'继续接收':overCloud&&st.offline?'连接设置':st.offline?'选择网络':'查看设置');
   }
   const powerTitle=off?'继续接收':onAir?'断开并暂停接收':'暂停接收';
   $('awake').setAttribute('aria-checked',String(!!st.awake));
@@ -107,6 +120,7 @@ function render(st){
     $('buffer').title='当前目标缓冲 '+(st.audio.targetMs||st.config.delay)+' ms';
   }else if(!blocked)qrCode(st);
   if($('webGuide').open)webGuide();
+  if($('linkMode').open&&farMode==='cloud')cloudControls();
   if(!sendMode){
     if(st.problem)alertBar(st.problem,'知道了',()=>act('clear'));
     else if(alone)alertBar('当前只有本机能访问。请连接局域网，再刷新网络列表。','刷新',()=>act('scan'));
@@ -147,7 +161,7 @@ function fillPrefs(){
   $('delay').value=st.config.delay;
   for(const id of ['routeSelect','delay'])$(id).disabled=!!st.peer||st.testing;
   $('routeSelect').disabled||=!route;
-  text('settingsNote',st.peer?'传音期间不能切换设备、网络或缓冲时长。请先断开。':'有断音时可以适当增加缓冲时间。');
+  text('settingsNote',st.peer?'传音期间不能切换设备、网络或缓冲时长。请先断开。':st.cloud?.mode?'跨网选 80 或 120 ms 时，会按连接延迟增加起始缓冲。':'有断音时可以适当增加缓冲时间。');
   show('soundTest',!!route);show('selectInput',mac&&!!route&&!route.isDefault);
   show('driver',!route);
   text('routeDesc',route?(mac?(route.isDefault?'已设为系统输入。声桥不会更改扬声器。':'当前系统输入为「'+(st.routes.input||'未选择')+'」。'):'在 Windows 的声音设置中，将「'+route.input+'」选为输入。'):(mac?'请安装 BlackHole 2ch 后刷新设备。':'请安装 VB-CABLE，重启后将 CABLE Output 设为输入。'));
@@ -211,8 +225,52 @@ on('getAPK',async()=>{
   }catch{toast('未能加载下载二维码',true)}
 });
 function isRemote(st){return !!st?.remote}
-let farMode=false;
+const selectedNetwork=()=>state?.cloud?.mode?'cloud':isRemote(state);
+let farMode=false,cloudMode='fixed',cloudBusy=false;
+function enteredHost(){return $('cloudDomain').value.trim().toLowerCase().replace(/^https:\/\//,'').replace(/\/$/,'')}
+function cloudControls(){
+  const c=state.cloud||{},fixed=cloudMode==='fixed',domain=enteredHost();
+  const managed=fixed&&domain&&domain===c.fixed;
+  const current=c.mode===cloudMode&&(!fixed||domain===c.host);
+  const ready=current&&c.phase==='ready',pending=current&&['starting','checking','installing'].includes(c.phase);
+  const locked=!!state.peer||state.testing||state.disabled;
+  show('domainBox',fixed);
+  text('cloudHeading',fixed?'固定域名':'临时地址');
+  text('cloudSwitch',fixed?'改用临时地址':'改用固定域名');
+  text('cloudIntro',fixed?'手机用流量或其他 Wi-Fi 即可传音，无需安装 VPN。':'无需账号，退出后地址失效。适合偶尔使用，可能受限流影响。');
+  let hint=managed?'声桥将启动本机专用隧道，暂停接收或退出后关闭。':
+    fixed?'请在本机运行 Cloudflare Tunnel，将子域名指向 http://127.0.0.1:47689。':'首次使用时，声桥会按需下载并校验 Cloudflare 官方连接器。';
+  if(ready)hint='已通过公网验证。请只把配对链接发给自己的设备。';
+  if(current&&c.note)hint=c.note;
+  if(current&&c.phase==='starting')hint='正在启动 Cloudflare Tunnel…';
+  if(locked)hint=state.disabled?'请先恢复接收。':'结束传音或检测后可更换网络。';
+  text('cloudHint',hint);
+  $('cloudHint').dataset.tone=locked?'':ready?'ok':current&&c.phase==='error'?'bad':'';
+  show('externalOrigin',fixed&&!managed&&!ready);
+  $('cloudDomain').disabled=locked||cloudBusy;
+  $('cloudSwitch').disabled=locked||cloudBusy;
+  $('cloudConnect').disabled=locked||cloudBusy||pending||fixed&&!domain;
+  text('cloudConnect',ready?'查看配对二维码':pending?'正在连接…':current&&c.phase==='error'?'重新连接':fixed?'开启跨网连接':'生成临时链接');
+  show('cloudStop',!!c.mode&&!locked);
+  text('cloudStop',c.phase==='error'||c.fixed!==c.host&&c.mode==='fixed'?'退出跨网接收':pending?'取消连接':'关闭隧道');
+}
+on('cloudTab',()=>fillAdapter('cloud'));
+on('cloudSwitch',()=>{cloudMode=cloudMode==='fixed'?'quick':'fixed';cloudControls()});
+$('cloudDomain').oninput=cloudControls;
+$('cloudDomain').onkeydown=e=>{if(e.key==='Enter')$('cloudConnect').click()};
+on('copyOrigin',()=>copyText('http://127.0.0.1:47689','已复制本机源站地址'));
+on('cloudDocs',()=>act('cloudflare'));
+on('cloudConnect',async()=>{
+  const domain=enteredHost(),c=state.cloud||{};
+  if(c.phase==='ready'&&c.mode===cloudMode&&(cloudMode==='quick'||domain===c.host)){closeModal();return}
+  cloudBusy=true;cloudControls();
+  try{if(await act('cloud',{mode:cloudMode,domain})){closeModal();poll()}}
+  finally{cloudBusy=false;cloudControls()}
+});
+on('cloudStop',async()=>{if(await act('cloud-stop')){closeModal();toast('已停止跨网接收，恢复原网络')}});
 function fillAdapter(far){
+  show('cloudPane',far==='cloud');show('privatePane',far!=='cloud');
+  if(far==='cloud'){farMode=far;choose('networkType','cloudTab');cloudControls();return}
   farMode=far;show('nearHelp',!far);show('farHelp',far);
   choose('networkType',far?'far':'near');
   const list=state.networks.filter(n=>!!n.remote===far&&n.ip!=='127.0.0.1');
@@ -224,12 +282,15 @@ function fillAdapter(far){
   text('networkHelp',state.peer?'断开连接后可更换网络。':!list.length?(far?'开启 Tailscale 后刷新，选择与本机一致的 100.x 地址。':'请连接 Wi-Fi 或网线。'):far?'核对本机的 100.x 地址。音频约消耗 6 MB/分钟。':'切换网络后会更新配对链接。');
 }
 async function networking(far=false){
+  const c=state.cloud||{};
+  cloudMode=c.mode||'fixed';
+  $('cloudDomain').value=c.mode==='fixed'?c.host:c.fixed||'';
   fillAdapter(far);dialog('linkMode');
   if(await act('scan')&&$('linkMode').open)fillAdapter(farMode);
 }
-on('connection',()=>networking(isRemote(state)));
-on('networkGuide',()=>networking(isRemote(state)));
-on('mobileNetwork',()=>networking(true));
+on('connection',()=>networking(selectedNetwork()));
+on('networkGuide',()=>networking(selectedNetwork()));
+on('mobileNetwork',()=>networking('cloud'));
 on('getTailscale',()=>act('tailscale'));
 let webBusy=false,webQRURL='',webQRToken='',webDomain='',webNetwork='';
 function webNote(note=''){show('webNote',!!note);text('webNote',note)}
@@ -255,7 +316,7 @@ async function webGuide(){
 $('webGuide').addEventListener('toggle',webGuide);
 async function getWeb(cert){
   if(webBusy||!state)return;
-  if(!isRemote(state)||state.offline){networking(true);return}
+  if(state.cloud?.mode||!isRemote(state)||state.offline){networking(true);return}
   if(cert&&!webDomain)return;
   webBusy=true;
   webNote(cert?'正在获取并验证证书，可能需要一分钟…':'正在检查本机 Tailscale 地址…');
@@ -273,8 +334,8 @@ on('near',()=>fillAdapter(false));on('far',()=>fillAdapter(true));
 on('scanNetwork',async()=>{if(await act('scan')){fillAdapter(farMode);toast('已刷新网络')}});
 on('applyNetwork',async()=>{
   const network=$('adapter').value;if(!network)return;
-  const config={...state.config,network,delay:farMode===isRemote(state)?state.config.delay:(farMode?80:40)};
-  if(await act('config',{config})){closeModal();toast(farMode?'已选择跨网连接':'已选择局域网连接')}
+  const config={...state.config,network,delay:!state.cloud?.mode&&farMode===isRemote(state)?state.config.delay:(farMode?80:40)};
+  if(await act('network',{config})){closeModal();toast(farMode?'已选择 Tailscale':'已选择局域网连接')}
 });
 function formConfig(){
   return {...state.config,device:$('routeSelect').value,delay:Number($('delay').value)};
@@ -286,14 +347,14 @@ on('selectInput',async()=>{
 on('applySettings',async()=>{
   if(state.peer||state.testing||await act('config',{config:formConfig()}))closeModal();
 });
-on('lanURL',()=>copyText($('lanURL').textContent,'已复制地址，打开后请填写配对码'));
+on('lanURL',()=>state.cloud?.mode?copyText(state.link,'已复制完整配对链接'):copyText($('lanURL').textContent,'已复制地址，打开后请填写配对码'));
 on('power',async()=>{if(state&&await act('disable',{value:!state.disabled}))closeModal()});
 on('awake',async()=>{
   if(!state)return;
   if(await act('awake',{value:!state.awake}))toast(state.awake?'本次接收将保持电脑唤醒':'已恢复自动睡眠');
 });
-on('offAction',()=>state.disabled?act('disable',{value:false}):state.offline?networking(true):openPrefs());
-on('rotate',async()=>{if(await act('rotate'))toast('已更换配对码，旧链接已失效')});
+on('offAction',()=>state.disabled?act('disable',{value:false}):state.offline?networking(selectedNetwork()):openPrefs());
+on('rotate',async()=>{if(await act('rotate'))toast(state.cloud?.mode?'已更新二维码，旧链接已失效':'已更换配对码，旧链接已失效')});
 on('pin',()=>copyText(state.pin,'配对码已复制'));
 on('copy',async()=>{
   if(await copyText(state.link,'链接已复制，请只发给自己的设备')){
@@ -340,7 +401,7 @@ function sendUpdate(event){
     case 'ready':
       joined=Date.now();remoteMuted=event.muted;
       senderUI(true);listMics($('micSelect'));
-      text('sendTitle',event.host);text('sendDesc',(event.device||'本机麦克风')+' · 48 kHz');
+      text('sendTitle',event.host);text('sendDesc',(event.device||'本机麦克风')+' · '+(sending?.speech?16:48)+' kHz');
       text('sendStatus',event.muted?'接收端已静音':'正在传音');break;
     case 'level':graph.push(event.peak);text('sendLevel',Number.isFinite(db(event.peak))?Math.round(db(event.peak))+' dB':'−∞ dB');break;
     case 'status':remoteMuted=event.muted;text('sendStatus',sending?.paused?'已暂停':event.muted?'接收端已静音':'正在传音');break;
@@ -357,7 +418,7 @@ function stopSender(){
 on('sendStart',async()=>{
   if(sending){stopSender();return}
   const link=$('destination').value.trim();
-  if(!/^https:\/\/[^/]+\/#[\w-]{22}\.[\w-]{43}$/.test(link)){toast('请先粘贴接收端复制的完整配对链接。',true);$('destination').focus();return}
+  if(!cloudLink(link)&&!/^https:\/\/[^/]+\/#[\w-]{22}\.[\w-]{43}$/.test(link)){toast('请先粘贴接收端复制的完整配对链接。',true);$('destination').focus();return}
   show('sendError',false);
   const mic=new Microphone(sendUpdate);sending=mic;
   try{await mic.start({name:state.host,device:$('micSelect').value,mode:$('sendVoice').value,relay:{link,admin:key}})}

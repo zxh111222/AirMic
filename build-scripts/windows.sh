@@ -33,7 +33,7 @@ if [ "$(uname -s)" = "Darwin" ];then
 fi
 trap 'rm -f src/rsrc_windows_amd64.syso src/rsrc_windows_arm64.syso' EXIT
 go-winres simply --arch amd64,arm64 --manifest gui --icon "$ICON" --out src/rsrc \
-  --product-version 1.0.0 --file-version 1.0.0 --product-name "声桥 AirMic" \
+  --product-version 1.1.0 --file-version 1.1.0 --product-name "声桥 AirMic" \
   --file-description "声桥 · 无线麦克风" --original-filename AirMic.exe
 for arch in amd64 arm64; do
     label=x64; if [ "$arch" = arm64 ];then label=arm64;fi

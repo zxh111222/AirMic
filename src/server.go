@@ -44,6 +44,9 @@ func secured(w http.ResponseWriter) {
 	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; connect-src 'self' ws://127.0.0.1:* wss:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 }
 func serveWeb(w http.ResponseWriter, r *http.Request, admin bool) {
+	servePage(w, r, admin, false)
+}
+func servePage(w http.ResponseWriter, r *http.Request, admin, cloud bool) {
 	if r.Method != "GET" && r.Method != "HEAD" {
 		http.NotFound(w, r)
 		return
@@ -68,6 +71,9 @@ func serveWeb(w http.ResponseWriter, r *http.Request, admin bool) {
 		http.NotFound(w, r)
 		return
 	}
+	if cloud && path == "sender.html" {
+		data = bytes.Replace(data, []byte("<head>"), []byte(`<head><meta name="airmic-network" content="cloud">`), 1)
+	}
 	switch filepath.Ext(path) {
 	case ".js":
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
@@ -91,7 +97,7 @@ func (h *hub) public(w http.ResponseWriter, r *http.Request) {
 	if r.TLS != nil && h.webReady() && r.TLS.ServerName == h.browser.name && host == h.webAddress() {
 		host = net.JoinHostPort(h.cfg.Network, strconv.Itoa(h.port))
 	}
-	valid := bound != nil && h.hasNetwork() && validPath(h.cfg.Network, remoteIP, bound.IP, host, h.port)
+	valid := h.cloud == nil && bound != nil && h.hasNetwork() && validPath(h.cfg.Network, remoteIP, bound.IP, host, h.port)
 	h.mu.Unlock()
 	if !valid {
 		http.Error(w, "请使用接收端当前选择的网络", 403)
@@ -154,6 +160,10 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 			link = st.WebLink
 		}
 		if r.URL.Query().Get("kind") == "apk" {
+			if !st.APK {
+				respondError(w, 409, "当前网络不提供安装包")
+				return
+			}
 			link = strings.Split(link, "#")[0] + "android.apk"
 		}
 		qr, err := qrcode.Encode(link, qrcode.Medium, -9)
@@ -167,6 +177,7 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 		var arg struct {
 			Action string   `json:"action"`
 			Domain string   `json:"domain"`
+			Mode   string   `json:"mode"`
 			Value  bool     `json:"value"`
 			Config settings `json:"config"`
 		}
@@ -182,6 +193,10 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 			err = h.rescan()
 		case "config":
 			err = h.setConfig(arg.Config)
+		case "network":
+			err = h.configure(arg.Config, true)
+		case "cloud":
+			err = h.startCloud(arg.Mode, arg.Domain)
 		case "web-domain":
 			domain, err = h.prepareWeb(r.Context(), "")
 		case "web-cert":
@@ -199,7 +214,7 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 				time.Sleep(180 * time.Millisecond)
 				err = h.rescan()
 			}
-		case "sound", "driver", "permissions", "microphone", "tailscale":
+		case "sound", "driver", "permissions", "microphone", "tailscale", "cloudflare":
 			err = openSettings(arg.Action)
 		default:
 			err = h.toggle(arg.Action, arg.Value)
@@ -274,9 +289,12 @@ func (s *servers) close() {
 	s.lan.Close()
 	s.hub.mu.Lock()
 	s.hub.disabled = true
+	s.hub.closing = true
 	s.hub.endAwake()
 	s.hub.releaseLocked("")
+	s.hub.stopCloudLocked()
 	s.hub.mu.Unlock()
+	s.hub.cloudWorkers.Wait()
 }
 func (h *hub) addAssets() {
 	exe, _ := os.Executable()

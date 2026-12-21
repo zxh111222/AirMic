@@ -48,3 +48,32 @@ final class PCMFramer {
         }
     }
 }
+
+/// Stateful, band-limited 3:1 conversion. Same Q15 taps as src/speech.go.
+final class Speech16 {
+    private static let taps: [Int] = [0,0,0,1,1,0,-2,-5,-4,2,11,14,5,-14,-29,-24,5,43,57,26,-40,-94,-86,0,114,166,93,-81,-238,-240,-40,249,410,273,-130,-537,-608,-190,513,1002,797,-171,-1378,-1899,-933,1649,5087,8023,9172]
+    private var window = [Int](repeating: 0, count: 96 + 960)
+
+    func reset() { window = [Int](repeating: 0, count: 96 + 960) }
+
+    func convert(_ packet: Data) -> Data {
+        precondition(packet.count == 1920)
+        packet.withUnsafeBytes { bytes in
+            for i in 0..<960 {
+                let raw = bytes.loadUnaligned(fromByteOffset: 2*i, as: Int16.self)
+                window[i+96] = Int(Int16(littleEndian: raw))
+            }
+        }
+        var samples = [Int16](repeating: 0, count: 320)
+        for i in 0..<320 {
+            let start = 3*i
+            var sum = Self.taps[48]*window[start+48]
+            for j in 0..<48 {
+                sum += Self.taps[j] * (window[start+j]+window[start+96-j])
+            }
+            samples[i] = Int16(clamping: (sum+16384) >> 15).littleEndian
+        }
+        for i in 0..<96 { window[i] = window[960+i] }
+        return samples.withUnsafeBytes { Data($0) }
+    }
+}

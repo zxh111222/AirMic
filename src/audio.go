@@ -11,11 +11,12 @@ import (
 // The wire format is always PCM16LE, mono, 48 kHz. Each 20 ms packet
 // contains 960 samples. Playout follows the virtual device's clock.
 const (
-	rate        = 48000
-	quantum     = rate / 100 // 10 ms output block
-	samples     = 2 * quantum
-	packetBytes = samples * 2
-	maxBuffer   = quantum * 18
+	rate          = 48000
+	quantum       = rate / 100 // 10 ms output block
+	samples       = 2 * quantum
+	packetBytes   = samples * 2
+	localCapacity = quantum * 18
+	cloudCapacity = quantum * 128
 )
 
 type device struct {
@@ -48,7 +49,10 @@ type meter struct {
 }
 type playout struct {
 	mu              sync.Mutex
-	buf             [maxBuffer]int16
+	buf             []int16
+	maxGoal         int
+	cloud           bool
+	minDepth        int
 	count           int
 	started         bool
 	gain, prevGain  float64
@@ -65,10 +69,33 @@ type playout struct {
 }
 
 func newPlayout(gain, delay int, mute bool) *playout {
+	return makePlayout(gain, delay, mute, false)
+}
+
+func makePlayout(gain, delay int, mute, cloud bool) *playout {
+	// Internet paths can deliver a few hundred ms in one burst after
+	// retransmission. Capacity is not the initial latency: start at the
+	// chosen delay, raising the goal only if playback actually runs dry.
+	capacity, maxGoal := localCapacity, 12*quantum
+	if cloud {
+		capacity, maxGoal = cloudCapacity, 48*quantum
+	}
 	a := &playout{gain: float64(gain) / 100, prevGain: float64(gain) / 100,
+		buf: make([]int16, capacity), maxGoal: maxGoal, cloud: cloud,
 		target: delay * rate / 1000, batch: samples, stop: make(chan struct{}), done: make(chan struct{})}
 	a.meter.Muted = mute
 	return a
+}
+
+// The handshake includes one actual round trip and no microphone data.
+// On long Internet paths, reserve up to 320 ms before the first syllable.
+// Explicit low-latency presets (20/40/60 ms) bypass this initial reserve.
+func (p *playout) primeCloud(rttMS int) {
+	if !p.cloud || p.target < 8*quantum {
+		return
+	}
+	goal := min(320, max(0, (rttMS+39)/40*20))
+	p.reserve = max(0, goal*rate/1000-p.target)
 }
 func (p *playout) configure(gain int, mute bool) {
 	p.mu.Lock()
@@ -129,7 +156,7 @@ func (p *playout) push(b []byte) error {
 	if p.meter.Muted || p.meter.Paused {
 		return nil
 	}
-	if p.count+samples > maxBuffer {
+	if p.count+samples > len(p.buf) {
 		keep := p.target + p.reserve - samples
 		if keep < 0 {
 			keep = 0
@@ -163,7 +190,11 @@ func (p *playout) pull(dst []int16) {
 	if !p.started || p.count < quantum || p.meter.Paused || p.meter.Muted {
 		if p.started && !p.draining {
 			p.meter.Gaps++
-			p.reserve = min(p.reserve+samples, rate*120/1000-p.target)
+			step := samples
+			if p.cloud {
+				step = 2 * samples
+			}
+			p.reserve = min(p.reserve+step, p.maxGoal-p.target)
 			p.steady = 0
 			p.started = false
 			p.smooth = 0
@@ -185,7 +216,18 @@ func (p *playout) pull(dst []int16) {
 	// Depth follows a sawtooth: HTTPS sends two packets per request.
 	// Account for the average trough before estimating sample-clock drift.
 	deviation := p.count - p.target - p.reserve + (p.batch-quantum)/2
-	p.smooth = 0.995*p.smooth + 0.005*float64(deviation)
+	if p.cloud {
+		// A large burst following a stall is not clock drift. Only speed up
+		// if even the lowest depth over a full second is above the goal.
+		if p.steady%100 == 1 || p.count < p.minDepth {
+			p.minDepth = p.count
+		}
+		if p.steady%100 == 0 {
+			p.smooth = float64(max(0, p.minDepth-p.target-p.reserve))
+		}
+	} else {
+		p.smooth = 0.995*p.smooth + 0.005*float64(deviation)
+	}
 	take := quantum
 	if math.Abs(p.smooth) > quantum*1.1 && !p.draining {
 		p.adjust += math.Copysign(min(1, (math.Abs(p.smooth)/quantum-1.1)*0.45), p.smooth)

@@ -10,8 +10,8 @@
     <key>CFBundleName</key><string>声桥</string>
     <key>CFBundleDisplayName</key><string>声桥 AirMic</string>
     <key>CFBundleIconFile</key><string>AirMic.icns</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1.0</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSMultipleInstancesProhibited</key><true/>

@@ -37,11 +37,22 @@ type reply struct {
 	Muted   bool   `json:"muted"`
 }
 
-func sendJSON(c *websocket.Conn, obj any) error {
-	c.SetWriteDeadline(time.Now().Add(2 * time.Second))
-	return c.WriteJSON(obj)
+type wire interface {
+	ReadMessage() (int, []byte, error)
+	WriteMessage(int, []byte) error
+	SetReadDeadline(time.Time) error
+	SetWriteDeadline(time.Time) error
 }
-func wsError(c *websocket.Conn, err error) { sendJSON(c, reply{Type: "error", Error: err.Error()}) }
+
+func sendJSON(c wire, obj any) error {
+	c.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	b, err := json.Marshal(obj)
+	if err != nil {
+		return err
+	}
+	return c.WriteMessage(websocket.TextMessage, b)
+}
+func wsError(c wire, err error) { sendJSON(c, reply{Type: "error", Error: err.Error()}) }
 func finishSocket(c *websocket.Conn) {
 	_ = c.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(50*time.Millisecond))
 	c.Close()
@@ -64,7 +75,11 @@ func (h *hub) stream(w http.ResponseWriter, r *http.Request) {
 		wsError(c, err)
 		return
 	}
+	h.receiveStream(c, s)
+}
+func (h *hub) receiveStream(c wire, s *session) {
 	defer h.leave(s, "")
+	var speech speechDecoder
 	if sendJSON(c, reply{Type: "ready", Host: h.hostname, Muted: s.player.info().Muted}) != nil {
 		return
 	}
@@ -81,6 +96,16 @@ func (h *hub) stream(w http.ResponseWriter, r *http.Request) {
 		}
 		s.lastRead = time.Now()
 		h.mu.Unlock()
+		if kind == speechFrame {
+			if _, ok := c.(*sealedWire); !ok {
+				return
+			}
+			data, err = speech.expand(data)
+			if err != nil {
+				return
+			}
+			kind = websocket.BinaryMessage
+		}
 		switch kind {
 		case websocket.BinaryMessage:
 			if err = s.player.push(data); err != nil {
@@ -88,18 +113,19 @@ func (h *hub) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case websocket.TextMessage:
-			req = hello{}
+			req := hello{}
 			if json.Unmarshal(data, &req) != nil {
 				return
 			}
 			switch req.Type {
 			case "pause":
+				speech = speechDecoder{}
 				s.player.pause(true)
 			case "resume":
 				s.player.pause(false)
 			case "ping":
 				h.mu.Lock()
-				if req.RTT >= 0 && req.RTT <= 60000 {
+				if req.RTT > 0 && req.RTT <= 60000 {
 					s.rtt = req.RTT
 				}
 				h.mu.Unlock()
@@ -260,14 +286,21 @@ func (h *hub) relay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mu.Lock()
-	same := strings.EqualFold(req.Link, h.link()) || match(target.token, h.token)
+	same := strings.EqualFold(req.Link, h.link()) || match(target.token, h.token) || match(target.token, h.cloudSecret)
 	h.mu.Unlock()
 	if same {
 		wsError(client, errors.New("请粘贴另一台电脑的配对链接"))
 		return
 	}
 	dialer := websocket.Dialer{HandshakeTimeout: 5 * time.Second, TLSClientConfig: target.tlsConfig()}
-	remote, resp, err := dialer.Dial("wss://"+target.address+"/audio", nil)
+	path := "/audio"
+	var headers http.Header
+	if target.cloud {
+		path = "/bridge"
+		dialer.NetDialContext = publicDial
+		headers = http.Header{"User-Agent": {"AirMic/" + version}}
+	}
+	remote, resp, err := dialer.Dial("wss://"+target.address+path, headers)
 	if resp != nil && resp.Body != nil {
 		resp.Body.Close()
 	}
@@ -277,11 +310,18 @@ func (h *hub) relay(w http.ResponseWriter, r *http.Request) {
 	}
 	defer finishSocket(remote)
 	remote.SetReadLimit(4096)
-	if sendJSON(remote, hello{Type: "hello", Token: target.token, Name: cleanName(req.Name)}) != nil {
+	var upstream wire = remote
+	if target.cloud {
+		upstream, err = startSealedClient(remote, target.address, target.token, req.Name)
+		if err != nil {
+			wsError(client, badPair)
+			return
+		}
+	} else if sendJSON(remote, hello{Type: "hello", Token: target.token, Name: cleanName(req.Name)}) != nil {
 		return
 	}
 	done := make(chan struct{}, 2)
-	pump := func(src, dst *websocket.Conn) {
+	pump := func(src, dst wire) {
 		defer func() { done <- struct{}{} }()
 		for {
 			src.SetReadDeadline(time.Now().Add(12 * time.Second))
@@ -295,7 +335,7 @@ func (h *hub) relay(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	go pump(client, remote)
-	go pump(remote, client)
+	go pump(client, upstream)
+	go pump(upstream, client)
 	<-done
 }

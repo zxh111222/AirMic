@@ -33,3 +33,7 @@ Pods/
 **/preferences.json
 **/ui.url
 **/test.pid
+**/tunnel.json
+**/.cloudflared/
+**/AirMic/Cloudflare/
+**/cloud-test.url

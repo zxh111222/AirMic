@@ -96,6 +96,8 @@ func startupError(reason string, cli bool) {
 func openSettings(action string) error {
 	target := "ms-settings:sound"
 	switch action {
+	case "cloudflare":
+		target = "https://developers.cloudflare.com/tunnel/"
 	case "tailscale":
 		target = "https://tailscale.com/download"
 	case "driver":

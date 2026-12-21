@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export COPYFILE_DISABLE=1
 APP=ios/AirMic
 mkdir -p "$APP/Web" "$APP/Licenses" "$APP/Assets.xcassets/AppIcon.appiconset" release
-cp src/web/{airmic.webmanifest,base.css,common.js,icon-192.png,icon-512.png,icons.js,nightbridge.jpg,pcm.js,sender.css,sender.html,sender.js,transport.js} "$APP/Web/"
+cp src/web/{airmic.webmanifest,base.css,common.js,icon-192.png,icon-512.png,icons.js,nightbridge.jpg,pcm.js,sealed.js,sender.css,sender.html,sender.js,transport.js} "$APP/Web/"
 cp docs/licenses/{AirMic,Lucide}.txt "$APP/Licenses/"
 cp LICENSE "$APP/Licenses/GPL-3.0.txt"
 sips -z 1024 1024 design/airmic.png --out "$APP/Assets.xcassets/AppIcon.appiconset/AppIcon.png" >/dev/null

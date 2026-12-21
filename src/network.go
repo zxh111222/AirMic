@@ -222,12 +222,24 @@ type destination struct {
 	address string
 	token   string
 	pin     string
+	cloud   bool
 }
 
 func parseLink(link string) (destination, error) {
 	invalid := errors.New("请粘贴接收端复制的完整配对链接")
 	u, e := url.Parse(strings.TrimSpace(link))
-	if e != nil || u.Scheme != "https" || u.User != nil || u.RawQuery != "" || u.Path != "/" || !private(net.ParseIP(u.Hostname())) {
+	if e != nil || u.Scheme != "https" || u.User != nil || u.ForceQuery || u.RawQuery != "" || u.Path != "/" || u.RawPath != "" || u.RawFragment != "" {
+		return destination{}, invalid
+	}
+	if secret, ok := strings.CutPrefix(u.Fragment, "am1."); ok {
+		key, err := base64.RawURLEncoding.Strict().DecodeString(secret)
+		host := strings.ToLower(u.Host)
+		if !cloudHostname(host) || err != nil || len(key) != 32 || len(secret) != 43 {
+			return destination{}, invalid
+		}
+		return destination{address: host, token: secret, cloud: true}, nil
+	}
+	if !private(net.ParseIP(u.Hostname())) {
 		return destination{}, invalid
 	}
 	port, err := strconv.Atoi(u.Port())
@@ -243,9 +255,12 @@ func parseLink(link string) (destination, error) {
 	if e1 != nil || e2 != nil || len(tok) != 16 || len(sum) != 32 {
 		return destination{}, invalid
 	}
-	return destination{u.Host, parts[0], parts[1]}, nil
+	return destination{address: u.Host, token: parts[0], pin: parts[1]}, nil
 }
 func (d destination) tlsConfig() *tls.Config {
+	if d.cloud {
+		return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: d.address}
+	}
 	host, _, _ := net.SplitHostPort(d.address)
 	return &tls.Config{MinVersion: tls.VersionTLS12,
 		// Local leafs are self-signed. Replace the public CA check with an

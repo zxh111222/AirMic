@@ -45,6 +45,8 @@ func startupError(reason string, cli bool) {
 func openSettings(action string) error {
 	url := "x-apple.systempreferences:com.apple.Sound-Settings.extension?input"
 	switch action {
+	case "cloudflare":
+		url = "https://developers.cloudflare.com/tunnel/"
 	case "tailscale":
 		url = "https://tailscale.com/download"
 	case "driver":

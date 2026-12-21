@@ -29,15 +29,19 @@ Press **开始传音** (Start) and check the level on the receiving computer. Us
 
 ## Different networks and browser HTTPS
 
-Connect both devices to the same [Tailscale network](https://tailscale.com/docs/how-to/connect-to-devices). On the receiver, click **局域网 → 跨网连接 → 刷新**, select the matching Tailscale IPv4 address, then choose **使用此网络**. Privately send the new link to the sender. Keep the receiver awake and connected. No public port forwarding is needed.
+**Cloudflare Tunnel** lets a sender use mobile data or another Wi-Fi network with no VPN. On the receiver select **局域网 → Cloudflare**. For a dashboard-managed connector, route an unused subdomain to `http://127.0.0.1:47689` on the receiving machine, enter the hostname and click **开启跨网连接**. A dedicated local tunnel profile can also start on demand. For a temporary link, choose **改用临时地址**. Quick Tunnels may be rate limited. [Setup and security details](docs/Cloudflare.md)
 
-Native clients check the receiver certificate against the pairing link. A browser may reject the local certificate. If you cannot verify it, cancel and use a native client or the optional **手机 App → 跨网网页版** HTTPS flow. That option requires MagicDNS and [Tailscale HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). Issuing a public certificate makes the fully qualified device name visible in certificate transparency logs.
+After public verification, scan the new QR or privately share the complete pairing link. A bookmark by itself cannot authorize a microphone. Public sessions use WSS with an additional AES-256-GCM layer. The random key is in the URL fragment. Cloudflare terminates HTTPS and serves the browser code, so the web sender still depends on a trustworthy page delivery path. Use a trusted native client if that matters for your setup.
+
+**Tailscale** is also available. Connect both devices to the same [Tailscale network](https://tailscale.com/docs/how-to/connect-to-devices). On the receiver, click **局域网 → Tailscale → 刷新**, select the matching Tailscale IPv4 address, then choose **使用此网络**. Privately send the new link to the sender. Keep the receiver awake and connected. No public port forwarding is needed.
+
+On private networks, native clients check the receiver certificate against the pairing link. A browser may reject the local certificate. If you cannot verify it, cancel and use a native client or the optional **手机 App → Tailscale 网页版** HTTPS flow. That option requires MagicDNS and [Tailscale HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). Issuing a public certificate makes the fully qualified device name visible in certificate transparency logs.
 
 ## Privacy and verification
 
-AirMic sends mono 48 kHz PCM16 over encrypted WebSocket or ordered HTTPS chunks, about 6 MB per minute before overhead. AirMic does not save recordings. Other apps with access to the virtual microphone may process the same audio. Keep QR codes, pairing links, local settings, and the private signing directory out of issues and public screenshots.
+AirMic sends mono PCM16 in 20 ms frames. Cloudflare voice mode uses 16 kHz (1.92 MB/min). Raw audio and private networks use 48 kHz (5.76 MB/min). Network overhead is extra. Only private senders can use the HTTPS chunk fallback. The receiver outputs 48 kHz. AirMic does not save recordings. Other apps with access to the virtual microphone may process the same audio. Keep QR codes, pairing links, local settings, and the private signing directory out of issues and public screenshots.
 
-The Mac build is ad hoc signed and not notarized. Windows builds are unsigned. Android uses a local development signing key. Check the [SHA-256 file](https://github.com/zxh111222/AirMic/releases/latest/download/SHA256SUMS) or build from source. Tests covered an Apple silicon Mac, an Android 16 emulator, browser engines, and a local isolated Tailscale relay. Windows was cross-compiled. The native iOS project has not been built for a physical device. Real cellular networks, iPhone behavior, and Windows audio still need device testing.
+The Mac build is ad hoc signed and not notarized. Windows builds are unsigned. Android uses a local development signing key. Check the [SHA-256 file](https://github.com/zxh111222/AirMic/releases/latest/download/SHA256SUMS) or build from source. Tests covered an Apple silicon Mac, an Android 16 emulator, browser engines, a live fixed Cloudflare Tunnel and an isolated local Tailscale relay. Windows was cross-compiled. The native iOS project has not been built for a physical device. Real cellular networks, iPhone behavior, and Windows audio still need device testing.
 
 ## License
 

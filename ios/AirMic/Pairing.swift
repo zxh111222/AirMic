@@ -8,18 +8,41 @@ struct BridgeError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// The QR contains a private IPv4 address, a short-lived pairing token
-/// and the digest of this receiver's exact certificate. Nothing goes to disk.
+/// Private IP links carry a leaf pin. Internet links use the system trust
+/// store and an independent 32-byte pairing secret. Nothing goes to disk.
 struct Pairing: Sendable {
     let address: String
     let host: String
     let token: String
     let pin: Data
     let socket: URL
+    let cloudKey: Data?
 
     init(_ input: String) throws {
         let link = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let invalid = BridgeError("请扫描声桥配对码，或粘贴接收端的完整链接。")
+        if link.contains("/#am1.") {
+            guard link.utf8.count <= 310,
+                  let fields = URLComponents(string: link), let domain = fields.host,
+                  let fragment = fields.fragment, link == "https://\(domain)/#\(fragment)",
+                  fragment.range(of: #"^am1\.[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil,
+                  domain.utf8.count <= 253,
+                  domain.range(of: #"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$"#, options: .regularExpression) != nil,
+                  !["local","localhost","internal","lan","home","invalid","test","onion","arpa"].contains(String(domain.split(separator: ".").last ?? "")),
+                  let url = URL(string: "wss://\(domain)/bridge") else { throw invalid }
+            let base64 = String(fragment.dropFirst(4)).replacingOccurrences(of: "-", with: "+")
+                .replacingOccurrences(of: "_", with: "/") + "="
+            guard let secret = Data(base64Encoded: base64), secret.count == 32,
+                  secret.base64EncodedString() == base64 else { throw invalid }
+            address = domain
+            host = domain
+            socket = url
+            token = ""
+            pin = Data()
+            cloudKey = secret
+            return
+        }
+        cloudKey = nil
         guard link.utf8.count <= 220,
               let fields = URLComponents(string: link), fields.scheme == "https",
               let ip = fields.host, let port = fields.port, (1024...65535).contains(port),

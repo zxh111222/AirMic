@@ -16,8 +16,12 @@ import Foundation
         for address in ["127.0.0.1","8.8.8.8","100.128.1.1","100.100.100.100","100.115.92.1","172.32.0.10","192.168.001.01","192.168.1.355","me@example.com"] {
             if (try? Pairing(link.replacingOccurrences(of: peer.host, with: address))) != nil { die("unexpected address \(address)") }
         }
-        let remote = try Pairing(link.replacingOccurrences(of: peer.host, with: "100.91.22.33"))
-        guard remote.socket.host == "100.91.22.33" else { die("tailnet IP not parsed") }
+        if peer.cloudKey == nil {
+            let remote = try Pairing(link.replacingOccurrences(of: peer.host, with: "100.91.22.33"))
+            guard remote.socket.host == "100.91.22.33" else { die("tailnet IP not parsed") }
+        } else {
+            guard peer.socket.path == "/bridge", peer.socket.port == nil, peer.token.isEmpty else { die("wrong cloud target") }
+        }
         for rate in [16000, 44100, 48000, 96000] {
             var packets = 0
             let framer = PCMFramer(inputRate: Double(rate)) { data, peak in
@@ -39,20 +43,20 @@ import Foundation
         let fragments = link.split(separator: ".")
         let invalid = String(link.dropLast(43)) + String(fragments.last!.first! == "A" ? "B" : "A") + link.suffix(42)
         let bad = AirLink(pairing: try Pairing(invalid), name: "test")
-        bad.onReady = { _,_ in die("accepted incorrect fingerprint") }
+        bad.onReady = { _,_ in die("accepted incorrect pairing data") }
         bad.onError = { msg in
-            guard msg.hasPrefix("证书") else { die("unexpected rejection \(msg)") }
-            print("PASS rejected changed pin")
+            guard peer.cloudKey != nil ? msg.contains("配对") : msg.hasPrefix("证书") else { die("unexpected rejection \(msg)") }
+            print("PASS rejected changed pairing data")
             sendTest(peer)
         }
         live = bad
         bad.start()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 16) { die("Swift WebSocket timeout") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 32) { die("Swift WebSocket timeout") }
         RunLoop.main.run()
     }
 
     private static func sendTest(_ peer: Pairing) {
-        let client = AirLink(pairing: peer, name: "iPhone · Swift 测试")
+        let client = AirLink(pairing: peer, name: "iPhone · Swift 测试", voice: CommandLine.arguments.contains("--voice"))
         live = client
         client.onError = { die($0) }
         client.onStatus = { time, _ in

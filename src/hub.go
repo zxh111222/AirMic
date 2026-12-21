@@ -16,13 +16,20 @@ import (
 	"unicode/utf8"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 type settings struct {
 	Device  string `json:"device"`
 	Gain    int    `json:"gain"`
 	Delay   int    `json:"delay"`
 	Network string `json:"network"`
+}
+
+// Keep private-network latency independent from the jitter buffer used on
+// the public tunnel. Older preference files have just the embedded settings.
+type preferences struct {
+	settings
+	CloudDelay int `json:"cloudDelay"`
 }
 type hub struct {
 	mu                       sync.Mutex
@@ -31,6 +38,12 @@ type hub struct {
 	routes                   routeList
 	identity                 identity
 	browser                  *browserCert
+	cloud                    *cloudTunnel
+	fixedHost                string
+	cloudSecret              string
+	cloudDelay               int
+	cloudWorkers             sync.WaitGroup
+	closing                  bool
 	nets                     []network
 	port                     int
 	hostname                 string
@@ -63,29 +76,30 @@ type session struct {
 	rtt       int
 }
 type status struct {
-	Version  string    `json:"version"`
-	OS       string    `json:"os"`
-	Host     string    `json:"host"`
-	Link     string    `json:"link"`
-	Pin      string    `json:"pin"`
-	Cert     string    `json:"fingerprint"`
-	Config   settings  `json:"config"`
-	Networks []network `json:"networks"`
-	Routes   routeList `json:"routes"`
-	Peer     string    `json:"peer"`
-	PeerIP   string    `json:"peerIP"`
-	Duration int       `json:"duration"`
-	RTT      int       `json:"rtt"`
-	Muted    bool      `json:"muted"`
-	Disabled bool      `json:"disabled"`
-	Testing  bool      `json:"testing"`
-	Problem  string    `json:"problem"`
-	Audio    meter     `json:"audio"`
-	APK      bool      `json:"apk"`
-	Remote   bool      `json:"remote"`
-	Offline  bool      `json:"offline"`
-	Awake    bool      `json:"awake"`
-	WebLink  string    `json:"webLink,omitempty"`
+	Version  string     `json:"version"`
+	OS       string     `json:"os"`
+	Host     string     `json:"host"`
+	Link     string     `json:"link"`
+	Pin      string     `json:"pin"`
+	Cert     string     `json:"fingerprint"`
+	Config   settings   `json:"config"`
+	Networks []network  `json:"networks"`
+	Routes   routeList  `json:"routes"`
+	Peer     string     `json:"peer"`
+	PeerIP   string     `json:"peerIP"`
+	Duration int        `json:"duration"`
+	RTT      int        `json:"rtt"`
+	Muted    bool       `json:"muted"`
+	Disabled bool       `json:"disabled"`
+	Testing  bool       `json:"testing"`
+	Problem  string     `json:"problem"`
+	Audio    meter      `json:"audio"`
+	APK      bool       `json:"apk"`
+	Remote   bool       `json:"remote"`
+	Offline  bool       `json:"offline"`
+	Awake    bool       `json:"awake"`
+	WebLink  string     `json:"webLink,omitempty"`
+	Cloud    cloudState `json:"cloud"`
 }
 
 func newHub(dir string, localOnly bool) (*hub, error) {
@@ -95,12 +109,16 @@ func newHub(dir string, localOnly bool) (*hub, error) {
 		}
 	}
 	h := &hub{configDir: dir, localOnly: localOnly, admin: randomString(32), factory: openSink,
-		cfg: settings{Gain: 100, Delay: 40}, tries: map[string]int{}, assets: map[string]string{}}
+		cfg: settings{Gain: 100, Delay: 40}, cloudDelay: 80, tries: map[string]int{}, assets: map[string]string{}}
 	if dir != "" {
+		h.fixedHost = savedCloudHost(dir)
 		if raw, err := os.ReadFile(filepath.Join(dir, "preferences.json")); err == nil {
-			var cfg settings
-			if json.Unmarshal(raw, &cfg) == nil && valid(cfg) {
-				h.cfg = cfg
+			var cfg preferences
+			if json.Unmarshal(raw, &cfg) == nil && valid(cfg.settings) {
+				h.cfg = cfg.settings
+				if validDelay(cfg.CloudDelay) {
+					h.cloudDelay = cfg.CloudDelay
+				}
 			}
 		}
 	}
@@ -114,23 +132,39 @@ func newHub(dir string, localOnly bool) (*hub, error) {
 	return h, nil
 }
 func valid(cfg settings) bool {
-	return cfg.Gain >= 0 && cfg.Gain <= 200 && slices.Contains([]int{20, 40, 60, 80, 120}, cfg.Delay)
+	return cfg.Gain >= 0 && cfg.Gain <= 200 && validDelay(cfg.Delay)
+}
+func validDelay(ms int) bool {
+	return slices.Contains([]int{20, 40, 60, 80, 120}, ms)
+}
+func (h *hub) currentDelay() int {
+	if h.cloud != nil {
+		return h.cloudDelay
+	}
+	return h.cfg.Delay
 }
 func (h *hub) persist() error {
 	if h.configDir == "" {
 		return nil
 	}
-	b, _ := json.MarshalIndent(h.cfg, "", "  ")
+	b, _ := json.MarshalIndent(preferences{settings: h.cfg, CloudDelay: h.cloudDelay}, "", "  ")
 	return savePrivate(filepath.Join(h.configDir, "preferences.json"), b)
 }
 func (h *hub) rotate() {
 	h.token = randomString(16)
 	h.pin = randomPIN()
+	h.cloudSecret = randomString(32)
 	h.tries = map[string]int{}
 	h.totalTries = 0
 	h.limitReset = time.Now().Add(time.Minute)
 }
 func (h *hub) link() string {
+	if c := h.cloud; c != nil {
+		if c.phase != "ready" || h.disabled {
+			return ""
+		}
+		return "https://" + c.host + "/#am1." + h.cloudSecret
+	}
 	return fmt.Sprintf("https://%s:%d/#%s.%s", h.cfg.Network, h.port, h.token, h.identity.pin)
 }
 func (h *hub) rescan() error {
@@ -150,7 +184,7 @@ func (h *hub) rescan() error {
 		h.nets = list
 		if !h.hasNetwork() {
 			h.browser = nil
-			if h.cfg.Network != "" {
+			if h.cfg.Network != "" && h.cloud == nil {
 				h.rotate()
 				if h.live != nil {
 					h.releaseLocked("网络已改变，请重新配对")
@@ -159,7 +193,7 @@ func (h *hub) rescan() error {
 			// A lost VPN must not silently re-open the receiver on Wi-Fi.
 			// Keep the selected private address until it returns or the user
 			// explicitly chooses another interface.
-			if !overlay(net.ParseIP(h.cfg.Network)) {
+			if h.cloud == nil && !overlay(net.ParseIP(h.cfg.Network)) {
 				h.cfg.Network = list[0].IP
 				if list[0].Remote {
 					h.cfg.Delay = 80
@@ -206,6 +240,13 @@ func (h *hub) state() status {
 	st := status{Version: version, OS: runtime.GOOS, Host: h.hostname, Config: h.cfg, Cert: h.identity.fingerprint, Networks: h.nets, Routes: h.routes,
 		Disabled: h.disabled, Muted: h.muted, Testing: h.testing, Problem: h.lastError, Link: h.link(), Pin: h.pin, APK: h.assets["android"] != "",
 		Remote: overlay(net.ParseIP(h.cfg.Network)), Offline: !h.hasNetwork(), WebLink: h.webLink(), Awake: h.releaseAwake != nil}
+	st.Cloud.Fixed = h.fixedHost
+	if c := h.cloud; c != nil {
+		st.Config.Delay = h.currentDelay()
+		st.Cloud.Mode, st.Cloud.Host, st.Cloud.Phase, st.Cloud.Note = c.mode, c.host, c.phase, c.note
+		st.Pin, st.WebLink, st.APK = "", "", false
+		st.Remote, st.Offline = true, st.Link == ""
+	}
 	if s := h.live; s != nil {
 		st.Peer = s.name
 		st.PeerIP = s.sender
@@ -249,18 +290,28 @@ func (h *hub) validLogin(ip string, req hello) error {
 	return nil
 }
 func (h *hub) join(ip string, req hello, closer func()) (*session, error) {
+	return h.joinVerified(ip, req, closer, nil, "")
+}
+func (h *hub) joinVerified(ip string, req hello, closer func(), tunnel *cloudTunnel, key string) (*session, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if req.Type != "hello" {
 		return nil, errors.New("客户端版本不兼容")
 	}
-	if err := h.validLogin(ip, req); err != nil {
-		return nil, err
+	// Re-check the listener and its exact pairing generation under the same
+	// lock as session creation. A pending handshake cannot survive rotation.
+	if h.cloud != tunnel || tunnel != nil && (tunnel.phase != "ready" || !match(h.cloudSecret, key)) {
+		return nil, errors.New("配对链接已失效，请重新扫码")
+	}
+	if tunnel == nil {
+		if err := h.validLogin(ip, req); err != nil {
+			return nil, err
+		}
 	}
 	if h.disabled {
 		return nil, errors.New("这台电脑已暂停接收")
 	}
-	if !h.hasNetwork() {
+	if tunnel == nil && !h.hasNetwork() {
 		return nil, errors.New("请先恢复接收端的专用网络连接")
 	}
 	if h.testing {
@@ -277,18 +328,24 @@ func (h *hub) join(ip string, req hello, closer func()) (*session, error) {
 		h.lastError = err.Error()
 		return nil, err
 	}
-	delay := h.cfg.Delay
+	delay := h.currentDelay()
 	// The compatibility transport batches two 20 ms packets per HTTPS
 	// request. Keep two request intervals to absorb scheduling jitter.
 	if closer == nil {
 		delay = max(delay, 80)
 	}
-	player := newPlayout(h.cfg.Gain, delay, h.muted)
+	player := makePlayout(h.cfg.Gain, delay, h.muted, tunnel != nil)
+	if tunnel != nil {
+		player.primeCloud(req.RTT)
+	}
 	if closer == nil {
 		player.batch = 2 * samples
 	}
 	s := &session{name: cleanName(req.Name), id: randomString(24), sender: ip, since: time.Now(), player: player,
 		closeConn: closer, lastRead: time.Now(), pending: map[int64][]byte{}}
+	if tunnel != nil {
+		s.rtt = req.RTT
+	}
 	h.live = s
 	h.lastError = ""
 	player.fail = func(err error) { h.leave(s, err.Error()) }
@@ -325,6 +382,9 @@ func (h *hub) watch(now time.Time) {
 	}
 }
 func (h *hub) setConfig(cfg settings) error {
+	return h.configure(cfg, false)
+}
+func (h *hub) configure(cfg settings, switchNetwork bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.testing {
@@ -334,10 +394,20 @@ func (h *hub) setConfig(cfg settings) error {
 		(cfg.Network != h.cfg.Network && !slices.ContainsFunc(h.nets, func(n network) bool { return n.IP == cfg.Network })) {
 		return errors.New("设置无效，请刷新设备列表")
 	}
-	if h.live != nil && (cfg.Delay != h.cfg.Delay || cfg.Device != h.cfg.Device || cfg.Network != h.cfg.Network) {
+	if h.live != nil && (switchNetwork || cfg.Delay != h.currentDelay() || cfg.Device != h.cfg.Device || cfg.Network != h.cfg.Network) {
 		return errors.New("请先断开，再更换设备、网络或缓冲时长")
 	}
-	if cfg.Network != h.cfg.Network {
+	if switchNetwork && !slices.ContainsFunc(h.nets, func(n network) bool { return n.IP == cfg.Network }) {
+		return errors.New("此网络已断开，请刷新后重试")
+	}
+	if h.cloud != nil && cfg.Network == h.cfg.Network {
+		if !switchNetwork {
+			h.cloudDelay = cfg.Delay
+		}
+		cfg.Delay = h.cfg.Delay
+	}
+	if cfg.Network != h.cfg.Network || switchNetwork && h.cloud != nil {
+		h.stopCloudLocked()
 		h.rotate()
 		h.browser = nil
 		h.lastError = ""
@@ -371,6 +441,15 @@ func (h *hub) toggle(action string, value bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	switch action {
+	case "cloud-stop":
+		if h.live != nil {
+			return errors.New("请先断开正在传音的麦克风")
+		}
+		if h.cloud != nil {
+			h.stopCloudLocked()
+			h.rotate()
+			h.lastError = ""
+		}
 	case "rotate":
 		if h.live != nil {
 			return errors.New("更换配对码前请先断开")
@@ -390,7 +469,17 @@ func (h *hub) toggle(action string, value bool) error {
 			h.releaseLocked("")
 			h.rotate()
 		}
+		resume := h.disabled && !value
 		h.disabled = value
+		if c := h.cloud; c != nil {
+			if value {
+				h.stopCloudLocked()
+				h.rotate()
+				h.cloud = &cloudTunnel{mode: c.mode, host: c.host, phase: "paused"}
+			} else if resume {
+				return h.startCloudLocked(c.mode, c.host)
+			}
+		}
 		if value {
 			h.endAwake()
 		}

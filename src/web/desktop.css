@@ -156,3 +156,18 @@ footer {height:clamp(68px,15vh,93px);flex-shrink:0;justify-content:space-between
   #soundPane>label {margin:12px 0 6px}
   #preferences .select-wrap+p {margin-top:6px}
 }
+
+#cloudBadge {display:flex;align-items:center;gap:6px;min-width:0}
+#cloudBadge i {color:var(--mint);font-size:14px}
+#cloudLabel {max-width:clamp(150px,22vw,240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cloudPane .section-title {margin:0 0 7px}
+#cloudPane .section-title>* {margin:0}
+#cloudHint {font-size:13px;margin-top:10px;overflow-wrap:anywhere}
+#cloudHint[data-tone=ok] {color:var(--mint)}
+#cloudHint[data-tone=bad] {color:var(--amber)}
+.domain-field {min-height:46px;border:1px solid var(--border);background:#0c161f;border-radius:12px;display:flex;align-items:center;padding:0 14px;color:var(--dim);font-size:14px}
+.domain-field:focus-within {border-color:#75edcea0;box-shadow:0 0 0 3px #75edce0c}
+.domain-field i {color:var(--mint);margin-right:8px}
+.domain-field input {flex:1;min-width:0;padding:10px 0;color:var(--fg);background:transparent;box-shadow:none;border:0;outline:none}
+#externalOrigin {margin-top:8px;display:flex;gap:20px}
+#cloudStop {width:100%;margin-top:8px;font-size:13px;min-height:30px}

@@ -190,7 +190,7 @@ final class MicrophoneScreen: UIViewController, WKNavigationDelegate {
 
     private func connect(_ peer: Pairing) {
         let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        let wire = AirLink(pairing: peer, name: name)
+        let wire = AirLink(pairing: peer, name: name, voice: mode == "voice")
         self.link = wire
         wire.onReady = { [weak self, weak wire] host, muted in
             guard let self, self.link === wire else { return }

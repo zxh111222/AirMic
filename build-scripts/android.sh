@@ -32,7 +32,7 @@ mkdir -p "$BUILD"/{gen,classes,assets,dex}
 cp -R "$APP/res" "$BUILD/res"
 mkdir -p "$BUILD/res/drawable-nodpi"
 cp src/web/icon-512.png "$BUILD/res/drawable-nodpi/airmic.png"
-cp src/web/{airmic.webmanifest,base.css,common.js,icon-192.png,icon-512.png,icons.js,nightbridge.jpg,pcm.js,sender.css,sender.html,sender.js,transport.js} "$BUILD/assets/"
+cp src/web/{airmic.webmanifest,base.css,common.js,icon-192.png,icon-512.png,icons.js,nightbridge.jpg,pcm.js,sealed.js,sender.css,sender.html,sender.js,transport.js} "$BUILD/assets/"
 mkdir -p "$BUILD/assets/licenses"
 cp docs/licenses/{AirMic,Java-WebSocket,ZXing,SLF4J,Lucide}.txt "$BUILD/assets/licenses/"
 cp LICENSE "$BUILD/assets/licenses/GPL-3.0.txt"

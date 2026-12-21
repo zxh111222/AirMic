@@ -67,7 +67,8 @@ import Accelerate
         try capture.start(voice: false)
         print("PROBE READY")
         fflush(stdout)
-        DispatchQueue.main.asyncAfter(deadline:.now()+Double(samples.count)/48000+1.4) {
+        let waitForTransport: Double = ProcessInfo.processInfo.environment["AIRMIC_CLOUD_UI"] == nil ? 1.4 : 6.0
+        DispatchQueue.main.asyncAfter(deadline:.now()+Double(samples.count)/48000+waitForTransport) {
             capture.stop()
             guard received.count > samples.count+240 else {exit(3)}
             func dot(_ x: UnsafePointer<Float>, _ y: UnsafePointer<Float>, _ n: Int) -> Float {

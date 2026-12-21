@@ -30,7 +30,7 @@ func (h *hub) hasNetwork() bool {
 	return slices.ContainsFunc(h.nets, func(n network) bool { return n.IP == h.cfg.Network })
 }
 func (h *hub) webReady() bool {
-	return h.browser != nil && h.hasNetwork() && overlay(net.ParseIP(h.cfg.Network)) &&
+	return h.cloud == nil && h.browser != nil && h.hasNetwork() && overlay(net.ParseIP(h.cfg.Network)) &&
 		time.Now().Add(time.Minute).Before(h.browser.cert.Leaf.NotAfter)
 }
 func (h *hub) webAddress() string {
@@ -145,10 +145,10 @@ func browserIdentity(raw []byte, name string, roots *x509.CertPool) (*browserCer
 func (h *hub) prepareWeb(ctx context.Context, approve string) (string, error) {
 	h.mu.Lock()
 	ip := h.cfg.Network
-	ok := h.hasNetwork() && overlay(net.ParseIP(ip))
+	ok := h.cloud == nil && h.hasNetwork() && overlay(net.ParseIP(ip))
 	h.mu.Unlock()
 	if !ok {
-		return "", errors.New("请先在「连接方式」选择跨网连接")
+		return "", errors.New("请先在「连接方式」选择 Tailscale")
 	}
 	path := tailscaleBinary()
 	if path == "" {
@@ -182,7 +182,7 @@ func (h *hub) prepareWeb(ctx context.Context, approve string) (string, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.cfg.Network != ip || !h.hasNetwork() {
+	if h.cloud != nil || h.cfg.Network != ip || !h.hasNetwork() {
 		return "", errors.New("网络已改变，请重新确认")
 	}
 	h.browser = cert

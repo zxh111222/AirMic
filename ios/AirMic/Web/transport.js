@@ -27,7 +27,7 @@ class Microphone {
     this.onVisibility=()=>{if(!document.hidden&&!this.stopped){this.lockScreen();if(this.ac?.state==='suspended')this.ac.resume().catch(()=>{})}};
     this.unload=()=>this.stop();
   }
-  async start({mode='voice',device='',name,token,pin,relay=null}){
+  async start({mode='voice',device='',name,token,pin,relay=null,cloudKey=''}){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('此浏览器未开放麦克风，请在 Safari 或 Chrome 中用 HTTPS 打开，或改用原生 App。');
     this.stopped=false;this.update({type:'joining'});
     const Context=window.AudioContext||window.webkitAudioContext;
@@ -36,7 +36,8 @@ class Microphone {
       const ac=this.ac;
       ac.resume().catch(()=>{});
       const voice=mode==='voice';
-      const audio={channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:voice,noiseSuppression:voice,autoGainControl:voice};
+      this.speech=voice&&(cloudKey||relay&&cloudLink(relay.link))?new Speech16():null;
+      const audio={channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:voice,noiseSuppression:voice,autoGainControl:voice&&!this.speech};
       if(device)audio.deviceId={exact:device};
       const stream=await navigator.mediaDevices.getUserMedia({audio,video:false});
       if(this.stopped){stream.getTracks().forEach(t=>t.stop());return}
@@ -64,12 +65,12 @@ class Microphone {
           e.outputBuffer.getChannelData(0).fill(0);
         };
       }
-      const hello={type:'hello',name,token,pin};
+      const hello=cloudKey?{type:'hello',name}:{type:'hello',name,token,pin};
       if(relay){hello.link=relay.link;hello.token=relay.admin}
       let result;
-      try { result=await this.socket(!!relay,hello) }
+      try { result=await this.socket(!!relay,hello,cloudKey) }
       catch(err){
-        if(!err.retry||relay||this.stopped)throw err;
+        if(!err.retry||relay||cloudKey||this.stopped)throw err;
         // Same-origin POST works with some WebKit network configurations that
         // do not share the site's local certificate decision with a WebSocket.
         result=await this.post('open',JSON.stringify(hello));
@@ -90,7 +91,7 @@ class Microphone {
       throw Error(micError(err));
     }
   }
-  socket(relay,hello){
+  socket(relay,hello,cloudKey){
     return new Promise((resolve,reject)=>{
       let opened=false,done=false;
       const fail=(message,retry=false)=>{
@@ -102,8 +103,8 @@ class Microphone {
         if(this.ws===ws)this.ws=null;
         reject(Object.assign(Error(message),{retry}));
       };
-      const ws=this.ws=new WebSocket((relay?'ws://':'wss://')+location.host+(relay?'/relay':'/audio'));
-      const timer=setTimeout(()=>fail('连接超时，请检查两台设备的网络。',!opened),5200);
+      const ws=this.ws=cloudKey?new CloudSocket(location.host,cloudKey):new WebSocket((relay?'ws://':'wss://')+location.host+(relay?'/relay':'/audio'));
+      const timer=setTimeout(()=>fail('连接超时，请检查两台设备的网络。',!opened),cloudKey||relay?12500:5200);
       ws.onopen=()=>{opened=true;ws.send(JSON.stringify(hello))};
       ws.onmessage=({data})=>{
         let m;try{m=JSON.parse(data)}catch{return}
@@ -113,8 +114,8 @@ class Microphone {
           clearTimeout(timer);done=true;resolve(m);
         }else if(m.type==='pong')this.pong(m,m.time);
       };
-      ws.onerror=()=>{if(!done)fail('无法连接到接收端，请检查网络或 Tailscale。',!opened)};
-      ws.onclose=()=>{if(!done)fail('未能完成连接，请刷新配对链接。',!opened);else this.fail('与接收端的连接已结束。')};
+      ws.onerror=()=>{if(!done)fail(cloudKey?'无法验证跨网连接，请检查隧道或重新扫码。':'无法连接到接收端，请检查网络。',!opened)};
+      ws.onclose=()=>{if(!done)fail(cloudKey&&opened?'配对链接已失效，请重新扫码。':'未能完成连接，请刷新配对链接。',!opened);else this.fail('与接收端的连接已结束。')};
     });
   }
   async post(path,payload=null,seq=this.sequence){
@@ -158,8 +159,8 @@ class Microphone {
         this.inflight++;
         this.post('pcm',data,this.sequence++).catch(e=>this.fail(e.message)).finally(()=>this.inflight--);
       }
-    }else if(this.ws?.readyState===1 && this.ws.bufferedAmount<19200){
-      this.ws.send(pcm);
+    }else if(this.ws?.readyState===1 && this.ws.bufferedAmount<(this.speech?6400:19200)){
+      this.ws.send(this.speech?this.speech.convert(pcm):pcm);
     }
     this.update({type:'level',peak});
   }
@@ -169,6 +170,7 @@ class Microphone {
     try{
       const type=value?'pause':'resume';
       this.paused=true;this.list.length=0;
+      this.speech?.reset();
       this.stream.getTracks().forEach(t=>t.enabled=!value);
       if(this.session)await this.post(type);
       else if(this.ws?.readyState===1)this.ws.send(JSON.stringify({type}));

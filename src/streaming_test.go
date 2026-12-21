@@ -107,3 +107,53 @@ func TestSenderDrainsAndReceiverCancels(t *testing.T) {
 		t.Fatal("disconnect waited for old audio")
 	}
 }
+
+func TestPublicBurstPreservesSpeech(t *testing.T) {
+	p := makePlayout(100, 80, false, true)
+	out := make([]int16, quantum)
+	if p.info().Goal != 80 {
+		t.Fatal("large capacity increased initial latency")
+	}
+	// Simulate ten successive 320 ms network bursts. Every PCM frame must
+	// arrive at the output in sequence with no dropped syllables.
+	for group := 0; group < 10; group++ {
+		for i := 0; i < 16; i++ {
+			frame := make([]byte, packetBytes)
+			for j := 0; j < samples; j++ {
+				binary.LittleEndian.PutUint16(frame[2*j:], uint16(1+group*16+i))
+			}
+			if err := p.push(frame); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i := 0; i < 32; i++ {
+			p.pull(out)
+			if delta := int(out[quantum/2]) - (1 + group*16 + i/2); delta != 0 {
+				t.Fatalf("late or lost speech: %d", delta)
+			}
+		}
+	}
+	if m := p.info(); m.Skipped != 0 || m.Gaps != 0 {
+		t.Fatal("burst loss", m)
+	}
+	p.pull(out)
+	if p.info().Goal != 120 {
+		t.Fatal("no adaptive margin")
+	}
+}
+
+func TestCloudStartupMargin(t *testing.T) {
+	for _, tc := range []struct {
+		cloud            bool
+		delay, rtt, want int
+	}{
+		{true, 80, 40, 80}, {true, 80, 408, 220}, {true, 80, 3800, 320},
+		{true, 120, 50, 120}, {true, 20, 470, 20}, {false, 80, 960, 80},
+	} {
+		p := makePlayout(100, tc.delay, false, tc.cloud)
+		p.primeCloud(tc.rtt)
+		if p.info().Goal != tc.want {
+			t.Fatalf("unexpected start margin %+v: %d", tc, p.info().Goal)
+		}
+	}
+}

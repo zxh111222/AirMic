@@ -15,7 +15,7 @@ const state={
   config:{device:'example',gain:100,delay:40,network:lan},routes:{devices:[defaultRoute],input:defaultRoute.input},
   link:'https://'+lan+':47688/#example',fingerprint:'00'.repeat(32),pin:'123456',apk:true,awake:false,
   audio:{ageMs:-1,peak:0,rms:0,bufferMs:0,targetMs:40,underruns:0,skipped:0,paused:false},
-  peer:'',muted:false,disabled:false,remote:false,offline:false,testing:false
+  peer:'',muted:false,disabled:false,remote:false,offline:false,testing:false,cloud:{fixed:'mic.example.com'}
 };
 const snap=async(page,name)=>{
   await page.evaluate(()=>document.fonts.ready);
@@ -72,7 +72,13 @@ async function wave(page,desktop){
     await p.click('#generalTab');await snap(p,'网络与电源');
     await p.keyboard.press('Escape');
     await p.click('#connection');await p.click('#far');await snap(p,'跨网');
+    await p.click('#cloudTab');await snap(p,'Cloudflare');
+    await p.click('#cloudSwitch');await snap(p,'临时链接');
     await p.keyboard.press('Escape');
+    const previous={cloud:state.cloud,link:state.link,pin:state.pin,remote:state.remote,apk:state.apk};
+    Object.assign(state,{cloud:{fixed:'mic.example.com',mode:'fixed',host:'mic.example.com',phase:'ready'},link:'https://mic.example.com/#example',pin:'',remote:true,apk:false});
+    await p.waitForSelector('#cloudBadge');await snap(p,'公网接收');
+    Object.assign(state,previous);await p.waitForSelector('#pin');
     await p.click('#senderMode');await p.waitForSelector('#destination');
     await p.locator('#destination').blur();await snap(p,'发送');
     await p.click('#receiverMode');
@@ -90,6 +96,6 @@ async function wave(page,desktop){
     await site.evaluate(()=>{manual=false;sync()});
     await snap(site,'手机网页');
     assert.deepEqual(errors,[]);
-    console.log('Rendered 9 previews with sample data. QR destination',repository);
+    console.log('Rendered 12 previews with sample data. QR destination',repository);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

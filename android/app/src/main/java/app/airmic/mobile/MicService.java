@@ -22,6 +22,9 @@ import android.os.Process;
 import android.os.SystemClock;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import javax.net.ssl.SSLParameters;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 import org.json.JSONObject;
@@ -41,6 +44,8 @@ public final class MicService extends Service {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final AtomicBoolean done=new AtomicBoolean(false);
     private volatile WebSocketClient channel;
+    private CloudChannel secured;
+    private Speech16 speech;
     private NotificationManager notifications;
     private Pairing peer;
     private PowerManager.WakeLock lock;
@@ -94,6 +99,7 @@ public final class MicService extends Service {
         if(live!=null||done.get())return START_NOT_STICKY;
         peer=destination;mode=intent.getStringExtra("mode");
         if(peer==null){finish("配对已失效，请重新扫码。");return START_NOT_STICKY;}
+        if(peer.cloudKey!=null&&!"raw".equals(mode))speech=new Speech16();
         live=this;reason=null;
         try{
             if(Build.VERSION.SDK_INT>=30)startForeground(ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -108,7 +114,7 @@ public final class MicService extends Service {
         @Override public void run(){
             if(done.get()||channel==null)return;
             long now=SystemClock.elapsedRealtime();
-            if(now-lastAck>7600L){finish("连接已超时，请检查网络或 Tailscale。");return;}
+            if(now-lastAck>(connected?7600L:13000L)){finish("连接已超时，请检查网络和接收端。");return;}
             if(connected)send(event("ping","time",now,"rtt",rtt));
             main.postDelayed(this,1800L);
         }
@@ -116,21 +122,45 @@ public final class MicService extends Service {
     private void begin()throws Exception{
         lastAck=SystemClock.elapsedRealtime();
         channel=new WebSocketClient(peer.socket){
+            @Override protected void onSetSSLParameters(SSLParameters params){
+                params.setEndpointIdentificationAlgorithm("HTTPS");
+            }
             @Override public void onOpen(ServerHandshake handshake){
                 if(done.get()){close();return;}
+                if(peer.cloudKey!=null)return;
                 String model=Build.MODEL==null?"Android":Build.MODEL;
                 send(event("hello","name",model,"token",peer.token).toString());
             }
-            @Override public void onMessage(String message){main.post(()->process(message));}
-            @Override public void onClose(int code,String msg,boolean remote){main.post(()->finish("与接收端的连接已结束。"));}
+            @Override public void onMessage(String message){
+                if(peer.cloudKey!=null){main.post(()->finish("接收端返回了未加密的消息。"));return;}
+                main.post(()->process(message));
+            }
+            @Override public void onMessage(ByteBuffer data){
+                if(peer.cloudKey==null||data.remaining()>4096){main.post(()->finish("接收端响应无效。"));return;}
+                byte[] bytes=new byte[data.remaining()];data.get(bytes);
+                main.post(()->secureMessage(bytes));
+            }
+            @Override public void onClose(int code,String msg,boolean remote){
+                main.post(()->finish(peer.cloudKey!=null&&!connected&&secured!=null?"配对链接已失效，请重新扫描接收端二维码。":"与接收端的连接已结束。"));
+            }
             @Override public void onError(Exception e){
-                String hint=e instanceof javax.net.ssl.SSLException?"证书校验失败，请重新扫描接收端二维码。":"无法连接接收端，请检查网络或 Tailscale。";
+                String hint=e instanceof javax.net.ssl.SSLException?"证书校验失败，请重新扫描接收端二维码。":"无法连接接收端，请检查网络和配对链接。";
                 main.post(()->finish(hint));
             }
         };
+        channel.addHeader("User-Agent","AirMic/1.1 (Android)");
         channel.setSocketFactory(peer.tls());
         channel.setTcpNoDelay(true);channel.setConnectionLostTimeout(0);
         channel.connect();main.postDelayed(ping,1650L);
+    }
+    private void secureMessage(byte[] data){
+        if(done.get())return;
+        try{
+            if(secured==null){
+                secured=new CloudChannel(peer,data);
+                send(event("hello","name",Build.MODEL==null?"Android":Build.MODEL));
+            }else process(secured.open(data));
+        }catch(Exception e){finish("未能验证配对链接，请重新扫描接收端二维码。");}
     }
     private void process(String raw){
         if(done.get())return;
@@ -152,12 +182,21 @@ public final class MicService extends Service {
             }
         }catch(Exception e){finish("接收端响应无效。");}
     }
-    private void send(JSONObject obj){
-        try{if(channel!=null&&channel.isOpen())channel.send(obj.toString());}
-        catch(RuntimeException e){finish("连接已断开。");}
+    private synchronized void send(JSONObject obj){
+        if(channel==null||!channel.isOpen())return;
+        try{
+            if(peer.cloudKey==null)channel.send(obj.toString());
+            else if(secured!=null)channel.send(secured.seal(obj.toString().getBytes(StandardCharsets.UTF_8),false));
+        }catch(Exception e){finish("连接已断开。");}
     }
-    private void pause(boolean value){
+    private synchronized void audio(byte[] packet) throws Exception{
+        if(paused||done.get())return;
+        if(peer.cloudKey==null)channel.send(packet);
+        else channel.send(secured.seal(speech!=null?speech.convert(packet):packet,true));
+    }
+    private synchronized void pause(boolean value){
         if(done.get()||!connected||paused==value)return;
+        if(speech!=null)speech.reset();
         paused=value;send(event(value?"pause":"resume"));updateNotification();deliver(event("pause","value",value));
     }
     private AudioRecord open(int source){
@@ -210,7 +249,7 @@ public final class MicService extends Service {
                     packet[i*2]=(byte)value;packet[i*2+1]=(byte)(value>>8);
                     peak=Math.max(peak,Math.abs(value)/32768.0);
                 }
-                if(!paused&&!done.get())channel.send(packet);
+                audio(packet);
                 if(++count%3==0){deliver(event("level","peak",peak));peak=0;}
             }
         }catch(Exception e){if(!done.get())main.post(()->finish("采音中断。请检查麦克风权限和网络连接。"));}
@@ -226,7 +265,7 @@ public final class MicService extends Service {
         starting=false;
         WebSocketClient ws=channel;
         if(ws!=null){
-            try{if(ws.isOpen())ws.send("{\"type\":\"stop\"}");ws.close();}catch(Exception ignored){}
+            try{if(connected)send(event("stop"));ws.close();}catch(Exception ignored){}
         }
         if(lock!=null&&lock.isHeld())lock.release();
         if(message==null)deliver(event("stopped"));

@@ -39,7 +39,8 @@
     </section>
     <section id="waitingPanel">
       <div class="qr" id="qrBox"><img id="qrImage" alt="发送设备配对二维码"></div>
-      <div class="pin-row"><span>配对码</span><button class="number" id="pin" title="拷贝配对码">··· ···</button>
+      <div class="pin-row"><span id="pinCaption">配对码</span><button class="number" id="pin" title="拷贝配对码">··· ···</button>
+        <span id="cloudBadge" hidden><i data-icon="lock-keyhole"></i><span id="cloudLabel">加密配对</span></span>
         <button class="iconbtn small" id="rotate" aria-label="更新配对码" title="更新二维码与配对码"><i data-icon="refresh-cw"></i></button>
       </div>
     </section>
@@ -85,7 +86,21 @@
 <dialog id="linkMode">
   <div class="modal-title"><h2>连接方式</h2><button class="iconbtn" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
   <div class="modal-body">
-    <div class="seg soft" id="networkType"><button id="near">局域网</button><button id="far">跨网连接</button></div>
+    <div class="seg soft" id="networkType"><button id="near">局域网</button><button id="cloudTab">Cloudflare</button><button id="far">Tailscale</button></div>
+    <div id="cloudPane" hidden>
+      <div class="guide-content">
+        <div class="section-title"><h3 id="cloudHeading">固定域名</h3><button class="inline-action" id="cloudSwitch">改用临时地址</button></div>
+        <p id="cloudIntro">手机用流量或其他 Wi-Fi 即可传音，无需安装 VPN。</p>
+      </div>
+      <div id="domainBox">
+        <div class="domain-field"><i data-icon="lock-keyhole"></i><span>https://</span><input id="cloudDomain" aria-label="Cloudflare 子域名" maxlength="265" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="mic.example.com"></div>
+      </div>
+      <p id="cloudHint" role="status"></p>
+      <div id="externalOrigin" hidden><button id="copyOrigin" class="inline-action"><i data-icon="link-2"></i>复制源站地址</button><button id="cloudDocs" class="inline-action">官方指南<i data-icon="arrow-up-right"></i></button></div>
+      <button class="primary" id="cloudConnect">开启跨网连接</button>
+      <button class="subtle" id="cloudStop" hidden>关闭隧道</button>
+    </div>
+    <div id="privatePane">
     <div class="guide-content" id="nearHelp">
       <h3>连接同一个路由器</h3>
       <p>手机、电脑可以分别使用 Wi-Fi 和网线。选好网卡后，在发送端扫码或粘贴配对链接。</p>
@@ -98,6 +113,7 @@
     <div class="select-wrap"><select id="adapter"></select><i data-icon="chevron-down"></i></div>
     <p id="networkHelp"></p>
     <button class="primary" id="applyNetwork">使用此网络</button>
+    </div>
   </div>
 </dialog>
 <dialog id="preferences">
@@ -117,10 +133,10 @@
     <div id="generalPane" class="pane" hidden>
     <div class="section-title"><b>接收网络</b><button class="inline-action" id="networkGuide">局域网与跨网连接<i data-icon="chevron-right"></i></button></div>
     <button class="inline-action" id="lanURL" title="复制手动连接地址"></button>
-    <p>在浏览器中打开此地址，输入主界面的六位配对码。</p>
+    <p id="addressTip">在浏览器中打开此地址，输入主界面的六位配对码。</p>
     <div class="section-title stay"><label for="awake">保持电脑唤醒</label><button class="switch" id="awake" role="switch" aria-label="保持电脑唤醒" aria-checked="false"></button></div>
     <p id="awakeHelp">仅本次有效，屏幕可正常熄灭。暂停接收或退出后恢复。</p>
-    <details><summary>本地 HTTPS 证书指纹</summary><p>仅在自己的可信网络使用。连接前可核对接收端的 SHA-256 指纹。</p><code class="fingerprint"></code></details>
+    <details id="localCert"><summary>本地 HTTPS 证书指纹</summary><p>仅在自己的可信网络使用。连接前可核对接收端的 SHA-256 指纹。</p><code class="fingerprint"></code></details>
     <div class="section-title"><button class="inline-action" id="power"><i data-icon="power"></i><span id="powerLabel">暂停接收</span></button></div>
     </div>
     <button class="primary" id="applySettings">完成</button>
@@ -141,12 +157,12 @@
     </div>
     <div id="mobileInfo" class="guide-content" hidden>
       <h3>用手机当麦克风</h3>
-      <p>同一局域网可直接扫码。使用移动数据或不同 Wi-Fi 时，请在接收端选择跨网连接。</p>
+      <p>使用移动数据或不同 Wi-Fi 时，在接收端选择 Cloudflare。用手机扫码即可，无需安装 VPN。</p>
       <button class="inline-action" id="mobileNetwork">跨网连接指南<i data-icon="chevron-right"></i></button><div class="guide-row"><b>iPhone 和安卓浏览器</b><p>用系统相机扫主界面的码，以 Safari 或 Chrome 打开，点「开始传音」。网页传音请保持在前台。可从浏览器菜单添加到主屏幕。</p></div>
-      <details><summary>手机提示证书不受信任？</summary><p>这是电脑本机签发的 HTTPS 证书。请核对地址和下方 SHA-256 指纹，不能确认时请取消访问，改用原生 App 或下方的跨网网页版。不要安装未知的根证书。</p><code class="fingerprint"></code></details>
-      <details id="webGuide"><summary>跨网网页版 · 使用受信任的 HTTPS</summary>
+      <details id="lanCert"><summary>手机提示证书不受信任？</summary><p>局域网使用本机签发的 HTTPS 证书。请核对地址和下方 SHA-256 指纹，不能确认时请取消访问，改用原生 App 或 Cloudflare。不要安装未知的根证书。</p><code class="fingerprint"></code></details>
+      <details id="webGuide"><summary>Tailscale 网页版 · 使用受信任的 HTTPS</summary>
         <div id="webSetup">
-          <p>适用于 Safari 或 Chrome 拒绝使用麦克风的情况。请先选择跨网连接，并在 Tailscale 管理页的 DNS 中启用 MagicDNS 和 HTTPS Certificates。</p>
+          <p>请先选择 Tailscale，并在 Tailscale 管理页的 DNS 中启用 MagicDNS 和 HTTPS Certificates。使用 Cloudflare 时可直接扫码。</p>
           <button id="checkWeb" class="inline-action">检查本机域名<i data-icon="chevron-right"></i></button>
           <div id="webConsent" hidden>
             <code id="webName"></code>
@@ -169,7 +185,7 @@
     </div>
     <div id="troubleInfo" class="guide-content" hidden>
       <h3>检查声音输入</h3>
-      <div class="guide-row"><b>手机打不开配对链接</b><p>确认两台设备的网段可互访，避开访客网络。检查防火墙和代理设置。异地连接时，两端需同时开启 Tailscale 并允许相互连接。</p></div>
+      <div class="guide-row"><b>手机打不开配对链接</b><p>使用 Cloudflare 时，等电脑验证通过后重新扫码。局域网请避开访客网络。使用 Tailscale 时，确认两端均已连接同一专网。</p></div>
       <div class="guide-row"><b>电脑没有电平变化</b><p>检查发送端是否已授权麦克风并保持前台，确认两端均未静音，增益大于 0。网页不支持麦克风时请换系统浏览器或用原生 App。</p></div>
       <div class="guide-row"><b>有电平，但 Skydive 听不见</b><p>断开后在设置中点「检测回路」。默认输入应选中当前虚拟设备。允许 Skydive 使用麦克风，再重新进入语音。</p><button class="inline-action" id="micSettings">麦克风权限<i data-icon="arrow-up-right"></i></button></div>
       <div class="guide-row"><b>有回声或断音</b><p>建议使用耳机，或让麦克风远离扬声器。网络不稳时在设置中增加缓冲时间。</p></div>
@@ -177,5 +193,5 @@
   </div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="icons.js"></script><script src="common.js"></script><script src="pcm.js"></script><script src="transport.js"></script><script src="desktop.js"></script>
+<script src="icons.js"></script><script src="common.js"></script><script src="pcm.js"></script><script src="sealed.js"></script><script src="transport.js"></script><script src="desktop.js"></script>
 </body></html>

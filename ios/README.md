@@ -20,7 +20,7 @@
 2. 用 iPhone 自带的相机，扫**正在运行的声桥接收窗口**中的二维码。打开 Safari，核对地址。请不要扫文档里的示例图，也不要扫安卓下载码。
 3. 如果 Safari 提示证书无法验证，请先取消，按照第 4 节使用受信任的 HTTPS，或按第 3 节安装原生版。不要安装来历不明的证书，也无需关闭系统安全保护。
 4. 网页打开后，点「开始传音」，允许使用麦克风和必要的本地网络权限。说话时，手机和电脑应同时显示波形。传音期间请保持网页可见。
-5. 想下次从图标打开，在 Safari 里点「共享 → 添加到主屏幕」。若出现「作为网页 App 打开」，开启后点「添加」。从主屏幕启动时如需配对，输入电脑接收页显示的六位码。电脑 IP 或端口变化后请重新扫码。[Apple 主屏幕操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
+5. 想下次从图标打开，在 Safari 里点「共享 → 添加到主屏幕」。若出现「作为网页 App 打开」，开启后点「添加」。从主屏幕启动时如需配对，Cloudflare 模式请粘贴最新完整链接。私网可输入电脑接收页显示的六位码。电脑 IP 或端口变化后请重新扫码。[Apple 主屏幕操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
 
 ## 3 · 用 Xcode 安装原生 App
 
@@ -39,10 +39,19 @@
 
 ## 4 · 不同 Wi-Fi、手机流量或 Safari 证书提示
 
+### Cloudflare · 手机无需 VPN
+
+1. 在电脑声桥接收页点电脑名旁的网络，选择 **Cloudflare**。有固定域名时确认配置后点「开启跨网连接」。临时使用可选「改用临时地址」。[固定域名设置说明](https://github.com/zxh111222/AirMic/blob/main/docs/Cloudflare.md)
+2. 公网地址验证成功后，用 iPhone 相机扫码，选择 Safari 打开。也可以通过私人渠道传递完整链接，在 Safari 打开或在已签名的原生 App 中粘贴。单独打开固定域名时需要粘贴链接。请勿公开带有 `#am1.` 的链接。
+3. 点「开始传音」并允许麦克风。Safari 和主屏幕网页要保持在前台。清晰人声约 1.92 MB/分钟，原声约 5.76 MB/分钟，另有网络开销。
+4. 电脑退出、切换网络、更新二维码或主动断开后，旧链接会失效。域名不变，重新扫码或复制最新完整链接即可。
+
+### Tailscale · 两台设备加入同一专用网络
+
 1. 在电脑和 iPhone 安装 [Tailscale](https://tailscale.com/download)。登录同一个专用网络，两端开启连接并允许互访。在 iPhone 上按提示批准 VPN。
-2. 在电脑声桥接收页点击电脑名旁的「局域网 → 跨网连接 → 刷新」。核对 Tailscale 显示的本机 `100.x` 地址，选择后点「使用此网络」。
+2. 在电脑声桥接收页点击电脑名旁的「局域网 → Tailscale → 刷新」。核对 Tailscale 显示的本机 `100.x` 地址，选择后点「使用此网络」。
 3. **原生 App** 使用主界面生成的新二维码，或私下发送「复制链接」得到的完整链接，在 App 中粘贴。原生版验证二维码中的证书指纹，无须另装根证书。
-4. **Safari** 在 Tailscale 管理页启用 MagicDNS 和 HTTPS Certificates。进入声桥「手机 App → 跨网网页版 → 检查本机域名」。申请公开受信任证书会将完整设备域名记录在公开的证书透明度日志中。接受这一点后再点「同意并获取网页证书」。用系统相机扫这里的网页二维码，或复制这里的网页链接到 Safari。[Tailscale HTTPS 说明](https://tailscale.com/docs/how-to/set-up-https-certificates)
+4. **Safari** 在 Tailscale 管理页启用 MagicDNS 和 HTTPS Certificates。进入声桥「手机 App → Tailscale 网页版 → 检查本机域名」。申请公开受信任证书会将完整设备域名记录在公开的证书透明度日志中。接受这一点后再点「同意并获取网页证书」。用系统相机扫这里的网页二维码，或复制这里的网页链接到 Safari。[Tailscale HTTPS 说明](https://tailscale.com/docs/how-to/set-up-https-certificates)
 5. 外出前保持接收端开机，可在「网络与电源」开启「保持电脑唤醒」。接收端退出、换码或主动断开后，请使用新链接。跨网传输约需 6 MB/分钟，另有少量 VPN 流量。
 
 ## 5 · 在电脑上使用语音
@@ -51,6 +60,6 @@
 
 ## 测试状态与许可
 
-在 macOS 上已完成 Swift 源码的语法检查、工程和资源检查，并实测共用的配对、证书校验、WSS、采音图及重采样代码。当前构建环境没有 iOS SDK 和 Apple 签名身份，尚未完成 iOS 编译、签名和真机验证。
+在 macOS 上已完成 Swift 源码的语法检查、工程和资源检查，并实测共用的配对、证书校验、WSS、采音图、重采样代码和 Cloudflare 通道。当前构建环境没有 iOS SDK 和 Apple 签名身份，尚未完成 iOS 编译、签名和真机验证。
 
 [声桥主页](https://github.com/zxh111222/AirMic) · [GPL-3.0-only](AirMic/Licenses/GPL-3.0.txt) · [第三方许可](AirMic/Licenses/)

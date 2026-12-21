@@ -20,6 +20,7 @@ func main() {
 	list := flag.Bool("devices", false, "列出支持的虚拟设备")
 	ephemeral := flag.Bool("ephemeral", false, "不保存设置和证书")
 	local := flag.Bool("local-only", false, "仅监听回环地址")
+	cloud := flag.Bool("cloud", false, "启动时连接已配置的本机 Cloudflare 专用隧道")
 	port := flag.Int("port", 47688, "局域网 HTTPS 端口")
 	flag.Parse()
 	if *list {
@@ -60,6 +61,16 @@ func main() {
 		os.Exit(1)
 	}
 	defer s.close()
+	if *cloud {
+		if h.fixedHost == "" {
+			startupError("未配置声桥专用隧道。请先在连接设置中配置域名。", *headless)
+			return
+		}
+		if err := h.startCloud("fixed", h.fixedHost); err != nil {
+			startupError(err.Error(), *headless)
+			return
+		}
+	}
 	terminate := make(chan os.Signal, 1)
 	signal.Notify(terminate, os.Interrupt, syscall.SIGTERM)
 	if *headless {
