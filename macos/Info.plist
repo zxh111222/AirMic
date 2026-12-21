@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleExecutable</key><string>AirMic</string>
+    <key>CFBundleIdentifier</key><string>app.airmic.desktop</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>声桥</string>
+    <key>CFBundleDisplayName</key><string>声桥 AirMic</string>
+    <key>CFBundleIconFile</key><string>AirMic.icns</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSMultipleInstancesProhibited</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>在你开始传音或检测虚拟输入时，声桥需要读取麦克风。音频仅实时传输，不保存录音。</string>
+    <key>NSLocalNetworkUsageDescription</key><string>声桥通过本地网络与配对的手机或电脑实时传输音频。</string>
+    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <key>NSHumanReadableCopyright</key><string>声桥 AirMic · 2026</string>
+</dict>
+</plist>

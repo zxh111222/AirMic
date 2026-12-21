@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>声桥 AirMic</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="desktop.css">
+</head>
+<body class="desktop">
+<div class="app">
+  <header class="top">
+    <div class="brand"><img src="icon-192.png" alt=""><b>声桥</b></div>
+    <nav class="seg" id="mode" aria-label="工作模式">
+      <button id="receiverMode" class="selected" aria-pressed="true">接收</button>
+      <button id="senderMode" aria-pressed="false">发送</button>
+    </nav>
+    <div class="actions">
+      <button class="iconbtn" id="help" aria-label="帮助" title="Skydive 使用指南"><i data-icon="circle-help"></i></button>
+      <button class="iconbtn" id="settings" aria-label="设置" title="声音与连接设置"><i data-icon="settings"></i></button>
+    </div>
+  </header>
+  <div id="alert" class="notice" role="status" hidden><i data-icon="circle-alert"></i><span id="alertText"></span><button id="alertFix">查看设置</button></div>
+  <main id="receive">
+    <section class="main-copy">
+      <button class="overline" id="connection" title="切换局域网或跨网连接"><span class="dot" id="dot"></span><span id="hostName">这台电脑</span><i data-icon="chevron-down"></i></button>
+      <h1 id="headline">等待连接</h1>
+      <p id="subhead">手机扫码，或在其他电脑上打开配对链接。</p>
+      <div class="main-actions" id="pairActions">
+        <button id="copy" class="primary"><i data-icon="link-2"></i><span id="copyLabel">复制链接</span></button>
+        <button id="install" class="quiet"><i data-icon="smartphone"></i>手机 App</button>
+      </div>
+      <div class="main-actions" id="liveActions" hidden>
+        <button class="primary" id="peerMute"><i id="peerMuteIcon" data-icon="mic-off"></i><span id="peerMuteLabel">静音</span></button>
+        <button class="quiet danger" id="end"><i data-icon="unplug"></i>断开</button>
+      </div>
+      <button id="offAction" class="primary" hidden>继续接收</button>
+    </section>
+    <section id="waitingPanel">
+      <div class="qr" id="qrBox"><img id="qrImage" alt="发送设备配对二维码"></div>
+      <div class="pin-row"><span>配对码</span><button class="number" id="pin" title="拷贝配对码">··· ···</button>
+        <button class="iconbtn small" id="rotate" aria-label="更新配对码" title="更新二维码与配对码"><i data-icon="refresh-cw"></i></button>
+      </div>
+    </section>
+    <section id="connectedPanel" hidden>
+      <div class="wave-space"><canvas id="receiverWave"></canvas></div>
+      <div class="number timer" id="duration">00:00</div>
+      <div class="meter-title"><span id="level" class="number">−∞ dB</span></div>
+    </section>
+    <section id="offPanel" hidden><div class="standby"><i id="offIcon" data-icon="power"></i></div></section>
+  </main>
+  <main id="send" hidden>
+    <section class="send-art">
+      <div id="sendPreview"><div class="overline"><span class="dot"></span><span id="sendStatus">发送端</span></div>
+        <h1 id="sendTitle">共享麦克风</h1>
+        <p id="sendDesc">粘贴另一台电脑的配对链接。</p>
+        <div class="wave-space"><canvas id="sendWave"></canvas></div>
+        <div class="send-bottom"><span id="sendTime" class="number">00:00</span><span class="number" id="sendLevel">−∞ dB</span></div>
+      </div>
+    </section>
+    <section class="send-settings">
+      <label for="destination">配对链接</label>
+      <textarea id="destination" rows="2" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="https://…"></textarea>
+      <div class="select-wrap"><select id="micSelect" aria-label="本机麦克风"><option value="">跟随系统默认输入</option></select><i data-icon="chevron-down"></i></div>
+      <div class="select-wrap"><select id="sendVoice" aria-label="拾音模式"><option value="voice">清晰人声 · 降噪</option><option value="raw">原声 · 关闭语音处理</option></select><i data-icon="chevron-down"></i></div>
+      <p class="field-error" id="sendError" hidden></p>
+      <div class="send-actions"><button id="sendStart" class="primary"><i id="sendStartIcon" data-icon="mic"></i><span id="sendStartLabel">开始传音</span></button>
+        <button id="sendPause" class="quiet" hidden><span id="sendPauseLabel">暂停传音</span></button></div>
+    </section>
+  </main>
+  <footer id="strip">
+    <button class="device" id="device">
+      <i data-icon="audio-lines"></i>
+      <span class="device-name" id="deviceName">正在查找设备…</span>
+      <i data-icon="chevron-down"></i>
+    </button>
+    <div class="gain-row">
+      <button class="iconbtn mute-button" id="mute" aria-label="切换静音" title="切换静音"><i id="muteIcon" data-icon="mic"></i></button>
+      <input type="range" id="gain" min="0" max="200" step="1" value="100" aria-label="麦克风增益">
+      <button id="gainValue" class="number" title="恢复至 100%">100%</button>
+    </div>
+  </footer>
+</div>
+<dialog id="linkMode">
+  <div class="modal-title"><h2>连接方式</h2><button class="iconbtn" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
+  <div class="modal-body">
+    <div class="seg soft" id="networkType"><button id="near">局域网</button><button id="far">跨网连接</button></div>
+    <div class="guide-content" id="nearHelp">
+      <h3>连接同一个路由器</h3>
+      <p>手机、电脑可以分别使用 Wi-Fi 和网线。选好网卡后，在发送端扫码或粘贴配对链接。</p>
+    </div>
+    <div id="farHelp" class="guide-content" hidden>
+      <div class="section-title"><h3>用 Tailscale 异地传音</h3><button id="getTailscale" class="inline-action">官网下载<i data-icon="arrow-up-right"></i></button></div>
+      <p>两端登录同一个 Tailscale 专用网络。手机用流量或其他 Wi-Fi 时，也能通过配对链接传音，无需路由器端口转发。</p>
+    </div>
+    <div class="section-title"><label for="adapter">接收地址</label><button class="inline-action" id="scanNetwork"><i data-icon="refresh-cw"></i>刷新</button></div>
+    <div class="select-wrap"><select id="adapter"></select><i data-icon="chevron-down"></i></div>
+    <p id="networkHelp"></p>
+    <button class="primary" id="applyNetwork">使用此网络</button>
+  </div>
+</dialog>
+<dialog id="preferences">
+  <div class="modal-title"><h2>设置</h2><button class="iconbtn" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
+  <div class="modal-body">
+    <div class="seg soft" id="prefsTabs"><button id="soundTab">声音</button><button id="generalTab">网络与电源</button></div>
+    <div id="soundPane" class="pane">
+    <div id="sessionInfo" hidden><span id="peerIP"></span> · 往返 <span id="rtt"></span> · 缓冲 <span id="buffer"></span> · 中断 <span id="gaps"></span> 次</div>
+    <div class="section-title"><label for="routeSelect">虚拟音频设备</label><button class="inline-action" id="rescan"><i data-icon="refresh-cw"></i>刷新设备</button></div>
+    <div class="select-wrap"><select id="routeSelect"></select><i data-icon="chevron-down"></i></div>
+    <p id="routeDesc"></p>
+    <div class="row-actions"><button class="secondary" id="soundTest"><i data-icon="activity"></i><span id="testLabel">检测回路</span></button><button class="secondary" id="selectInput">设为系统输入</button><button class="secondary" id="systemSound">声音设置<i data-icon="arrow-up-right"></i></button><button class="secondary" id="driver">虚拟驱动<i data-icon="arrow-up-right"></i></button></div>
+    <label for="delay">音频缓冲</label>
+    <div class="select-wrap"><select id="delay"><option value="20">20 ms · 低延迟</option><option value="40">40 ms · 均衡</option><option value="60">60 ms · 日常无线网络</option><option value="80">80 ms · 更稳定</option><option value="120">120 ms · 网络波动较大</option></select><i data-icon="chevron-down"></i></div>
+    <p id="settingsNote">有断音时可以适当增加缓冲时间。</p>
+    </div>
+    <div id="generalPane" class="pane" hidden>
+    <div class="section-title"><b>接收网络</b><button class="inline-action" id="networkGuide">局域网与跨网连接<i data-icon="chevron-right"></i></button></div>
+    <button class="inline-action" id="lanURL" title="复制手动连接地址"></button>
+    <p>在浏览器中打开此地址，输入主界面的六位配对码。</p>
+    <div class="section-title stay"><label for="awake">保持电脑唤醒</label><button class="switch" id="awake" role="switch" aria-label="保持电脑唤醒" aria-checked="false"></button></div>
+    <p id="awakeHelp">仅本次有效，屏幕可正常熄灭。暂停接收或退出后恢复。</p>
+    <details><summary>本地 HTTPS 证书指纹</summary><p>仅在自己的可信网络使用。连接前可核对接收端的 SHA-256 指纹。</p><code class="fingerprint"></code></details>
+    <div class="section-title"><button class="inline-action" id="power"><i data-icon="power"></i><span id="powerLabel">暂停接收</span></button></div>
+    </div>
+    <button class="primary" id="applySettings">完成</button>
+  </div>
+</dialog>
+<dialog id="guideDialog">
+  <div class="modal-title"><h2>使用指南</h2><button class="iconbtn" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
+  <div class="modal-body">
+    <div class="seg soft" id="guideTabs"><button id="skyTab">Skydive</button><button id="mobileTab">手机连接</button><button id="troubleTab">没声音</button></div>
+    <div id="skyInfo" class="guide-content">
+      <h3>让 Skydive 听见你</h3>
+      <ol class="guide-steps">
+        <li><b>选择系统麦克风</b><p id="skyRoute"></p><button class="inline-action" id="skySettings">打开声音设置<i data-icon="arrow-up-right"></i></button></li>
+        <li><b>连接手机或另一台电脑</b><p>扫码或粘贴配对链接，点「开始传音」并允许使用麦克风。说话时，主界面的波形应随声音变化。</p></li>
+        <li><b>打开 ChatGPT 桌面端的 Skydive</b><p>点麦克风进入语音模式并授权。如果刚更换了系统输入，请先结束语音再重新开启。用完后也要在 Skydive 中静音或停止语音。</p></li>
+      </ol>
+      <div class="tip"><i data-icon="shield-check"></i>声桥通过加密连接传音，不保存录音。开启 Skydive 后，音频会按该应用的设置处理。</div>
+    </div>
+    <div id="mobileInfo" class="guide-content" hidden>
+      <h3>用手机当麦克风</h3>
+      <p>同一局域网可直接扫码。使用移动数据或不同 Wi-Fi 时，请在接收端选择跨网连接。</p>
+      <button class="inline-action" id="mobileNetwork">跨网连接指南<i data-icon="chevron-right"></i></button><div class="guide-row"><b>iPhone 和安卓浏览器</b><p>用系统相机扫主界面的码，以 Safari 或 Chrome 打开，点「开始传音」。网页传音请保持在前台。可从浏览器菜单添加到主屏幕。</p></div>
+      <details><summary>手机提示证书不受信任？</summary><p>这是电脑本机签发的 HTTPS 证书。请核对地址和下方 SHA-256 指纹，不能确认时请取消访问，改用原生 App 或下方的跨网网页版。不要安装未知的根证书。</p><code class="fingerprint"></code></details>
+      <details id="webGuide"><summary>跨网网页版 · 使用受信任的 HTTPS</summary>
+        <div id="webSetup">
+          <p>适用于 Safari 或 Chrome 拒绝使用麦克风的情况。请先选择跨网连接，并在 Tailscale 管理页的 DNS 中启用 MagicDNS 和 HTTPS Certificates。</p>
+          <button id="checkWeb" class="inline-action">检查本机域名<i data-icon="chevron-right"></i></button>
+          <div id="webConsent" hidden>
+            <code id="webName"></code>
+            <p>申请证书会把上方完整域名写入公开、不可删除的证书透明度日志。声音和配对码不会写入日志。仅在同意公开该域名时继续。</p>
+            <button id="enableWeb" class="secondary">同意并获取网页证书</button>
+          </div>
+        </div>
+        <div id="webReady" hidden>
+          <p>用系统相机扫码，或复制链接到浏览器打开。两台设备都要保持 Tailscale 在线。原生 App 仍使用主界面配对码。</p>
+          <div class="apk-code"><img id="webQR" alt="受信任的网页版配对二维码"><button id="copyWeb" class="inline-action">复制网页链接<i data-icon="link-2"></i></button></div>
+        </div>
+        <p id="webNote" role="status" hidden></p>
+      </details>
+      <div class="guide-row" id="apkRow">
+        <div><b>安卓 App</b><p id="apkInfo">安装后在 App 内扫配对码，可锁屏传音。</p></div>
+        <button class="inline-action" id="getAPK">下载安装包<i data-icon="qr-code"></i></button>
+      </div>
+      <div id="apkQR" class="apk-code" hidden><img id="apkImage" alt="安卓安装包下载二维码"><p>用安卓相机扫码下载本机的 AirMic.apk。安装后返回主界面重新扫码配对。</p></div>
+      <div class="guide-row" id="continuity"><b>iPhone 直连 Mac</b><p>如果 iPhone 已出现在系统「声音 → 输入」中，也可以直接选用它。原生 iOS 工程另附，需使用 Xcode 签名安装。</p><button id="appleHelp" class="inline-action">Apple 接续互通指南<i data-icon="arrow-up-right"></i></button></div>
+    </div>
+    <div id="troubleInfo" class="guide-content" hidden>
+      <h3>检查声音输入</h3>
+      <div class="guide-row"><b>手机打不开配对链接</b><p>确认两台设备的网段可互访，避开访客网络。检查防火墙和代理设置。异地连接时，两端需同时开启 Tailscale 并允许相互连接。</p></div>
+      <div class="guide-row"><b>电脑没有电平变化</b><p>检查发送端是否已授权麦克风并保持前台，确认两端均未静音，增益大于 0。网页不支持麦克风时请换系统浏览器或用原生 App。</p></div>
+      <div class="guide-row"><b>有电平，但 Skydive 听不见</b><p>断开后在设置中点「检测回路」。默认输入应选中当前虚拟设备。允许 Skydive 使用麦克风，再重新进入语音。</p><button class="inline-action" id="micSettings">麦克风权限<i data-icon="arrow-up-right"></i></button></div>
+      <div class="guide-row"><b>有回声或断音</b><p>建议使用耳机，或让麦克风远离扬声器。网络不稳时在设置中增加缓冲时间。</p></div>
+    </div>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="icons.js"></script><script src="common.js"></script><script src="pcm.js"></script><script src="transport.js"></script><script src="desktop.js"></script>
+</body></html>

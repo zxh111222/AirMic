@@ -1,0 +1,79 @@
+body {--bg:#0b1219;--mint:#84ebe0;--muted:#a7b8c4;background:var(--bg);-webkit-user-select:none;user-select:none}
+.mobile {position:relative;isolation:isolate;margin:auto;min-height:100vh;min-height:100svh;height:100dvh;max-width:590px;width:100%;display:flex;flex-direction:column;align-items:stretch;padding:env(safe-area-inset-top) max(24px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(24px,env(safe-area-inset-left))}
+.mobile:before,.mobile:after {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+.mobile:before {background:radial-gradient(ellipse at 50% 48%,#133c409e,transparent 62%)}
+.mobile:after {background-image:linear-gradient(180deg,#0b1219 10%,#0b121900 47%,#0b12194a 66%,#0b1219 88%),url(nightbridge.jpg);background-size:cover;background-position:64% center;opacity:.15}
+header,footer,.preference-row {display:flex;align-items:center;justify-content:space-between}
+header {height:clamp(60px,10svh,90px);flex-shrink:0}
+.brand img {width:34px;height:34px;border-radius:10px}
+.brand b {font-size:19px;font-weight:590;margin-left:1px}
+#prefs {margin-right:-6px}
+#prefs i svg {stroke-width:1.6}
+.sender-body {display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;text-align:center;gap:clamp(16px,4vh,42px);padding:14px 0 25px}
+.identity {display:flex;flex-direction:column;align-items:center;max-width:100%}
+.overline {max-width:100%;color:#b4c5ce;text-transform:none;font-size:13.5px;letter-spacing:.01em;gap:10px;padding:0 7px}
+#target {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+h1 {font-size:clamp(30px,8.5vw,39px);line-height:1.38;font-weight:580;margin:12px 0 5px;letter-spacing:-.03em}
+#description {font-size:14.5px;margin-top:1px}
+.button-space {--size:clamp(120px,min(40vw,21vh),175px);position:relative;margin-top:20px;display:flex;flex-direction:column;align-items:center;gap:clamp(29px,5vh,52px)}
+.mic {position:relative;isolation:isolate;flex:none;width:var(--size);height:var(--size);border-radius:50%;padding:0;color:#083638;background:radial-gradient(ellipse at 32% -16%,#d3fff8 0%,#89ede2 47%,#60d6cb 100%);box-shadow:inset 0 1px 2px #fff9,0 12px 50px #49e7d626;transition:transform .19s,background .25s ease}
+.mic:active:not(:disabled){transform:scale(.94)}
+.mic i svg {width:calc(var(--size)*.37);height:calc(var(--size)*.37);stroke-width:1.65}
+.ripple {position:absolute;inset:-13px;border:1px solid #8dece73b;border-radius:50%;z-index:-1;pointer-events:none}
+.ripple.outer {inset:-27px;border-color:#8dece717}
+.mic-label {font-size:16px;line-height:24px;color:#e5f3f6;letter-spacing:.015em;min-width:100px;padding:2px}
+.progress {width:min(320px,90%);display:grid;justify-items:center;gap:3px}
+#wave {width:100%;height:clamp(50px,8.2vh,78px);display:block}
+#time {font-size:21px;letter-spacing:.025em;color:#d8f5ef}
+#manual {display:flex;align-items:center;flex-direction:column;gap:11px}
+#manual label {font-size:13px;color:var(--muted);font-weight:430}
+#code {font-size:24px;letter-spacing:.32em;width:224px;text-align:center;line-height:50px;padding-left:10px;padding-right:0;height:52px;user-select:text;-webkit-user-select:text}
+#message {padding:9px 12px;border-radius:11px;max-width:360px;background:#ffbaa310;color:#ffcbba;font-size:13.5px;line-height:1.6}
+.alternative {font-size:14px;font-weight:510;padding:0 19px;border-radius:13px;background:#d6e9fe0b;border:1px solid #b5e8ff13;min-height:45px;color:#cce1ec}
+.mobile[data-state=live] .mic {background:linear-gradient(160deg,#244448,#10272d);box-shadow:inset 0 0 0 1px #80f9e680,0 0 36px #75fff420;color:#98f5e5}
+.mobile[data-state=live] .ripple {animation:breath 2.25s ease-in-out infinite}
+.mobile[data-state=live] .ripple.outer {animation-delay:.28s}
+@keyframes breath{0%,100%{transform:scale(.97);opacity:.58}50%{transform:scale(1.06);opacity:1}}
+.mobile[data-state=live] .sender-body,.mobile[data-state=paused] .sender-body {gap:clamp(10px,2.25vh,25px)}
+.mobile[data-state=live] .alternative,.mobile[data-state=paused] .alternative {color:#ffb7af;background:#ffaba814;border-color:transparent}
+.mobile[data-state=live] .button-space,.mobile[data-state=paused] .button-space {--size:clamp(105px,min(35vw,18vh),154px);margin-top:22px}
+.mobile[data-state=joining] .mic {background:#203c45;color:var(--mint);box-shadow:inset 0 0 0 1px #8afbdc5c}
+.mobile[data-state=joining] .ripple {border-top-color:var(--mint);animation:spin 1.5s linear infinite}
+.mobile[data-state=joining] .ripple.outer {display:none}
+@keyframes spin {to {transform:rotate(360deg)}}
+footer {height:clamp(54px,10svh,84px);flex-shrink:0;justify-content:center;gap:14px;font-size:13px;color:#91a6b5}
+.mode-button {color:#bbd1d8;font-size:13px;gap:6px;padding:10px 0}
+.mode-button i:first-child {font-size:16px;color:var(--mint)}
+#modeArrow {font-size:11px}
+.divider {height:13px;width:1px;background:#c6f2ff21}
+.preference-row {font-size:13px;gap:12px;margin-top:16px;color:#c8d9e2}
+.preference-row span:last-child {color:var(--muted);min-width:0;overflow-wrap:anywhere;text-align:right}
+#privacy {padding-top:17px;margin-top:20px;border-top:1px solid var(--border)}
+#modeDetail {font-size:13px;margin-top:11px}
+#move {margin-top:12px;color:var(--mint)}
+#micInput,#linkField {font-size:16px}
+#linkField {margin-top:16px;user-select:text;-webkit-user-select:text}
+dialog {max-width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.modal-title {padding:16px 16px 12px 22px}
+.modal-body {padding:0 22px 21px}
+@media(min-width:620px){
+  .mobile {max-width:660px}
+  .mobile::after {mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}
+}
+@media(max-height:695px){
+  .mobile {height:auto;min-height:max(575px,100dvh)}
+  .sender-body {padding:9px 0;gap:16px}
+  .button-space {--size:120px;gap:30px}
+  .ripple {inset:-10px}
+  .ripple.outer {inset:-20px}
+  h1 {margin:6px 0 3px;font-size:28px}
+  .identity p {font-size:14px}
+  .mobile[data-state=live] .sender-body,.mobile[data-state=paused] .sender-body {gap:10px}
+  .progress {gap:0}
+  .mobile[data-state=live] .button-space,.mobile[data-state=paused] .button-space {--size:100px}
+  #wave {height:40px}
+}
+@media(max-width:360px){
+  .mobile {padding-left:18px;padding-right:18px}
+  footer {gap:10px;font-size:12px}
+}

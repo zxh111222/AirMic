@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "声桥 AirMic",
+  "short_name": "声桥",
+  "lang": "zh-CN",
+  "description": "在局域网或 Tailscale 专用网络中，将麦克风声音实时传给电脑",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1219",
+  "theme_color": "#0b1219",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

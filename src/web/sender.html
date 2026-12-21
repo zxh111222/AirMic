@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1219">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="声桥">
+<meta name="mobile-web-app-capable" content="yes">
+<title>声桥 AirMic</title>
+<link rel="manifest" href="airmic.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="sender.css">
+</head>
+<body>
+<main class="mobile" id="mobile" data-state="idle">
+  <header>
+    <div class="brand"><img src="icon-192.png" alt=""><b>声桥</b></div>
+    <button class="iconbtn" id="prefs" aria-label="拾音设置" title="拾音设置"><i data-icon="settings"></i></button>
+  </header>
+  <section class="sender-body">
+    <div class="identity">
+      <div class="overline"><span class="dot" id="targetDot"></span><span id="target"></span></div>
+      <h1 id="heading">准备就绪</h1>
+      <p id="description">点按下方麦克风开始传音</p>
+    </div>
+    <div class="button-space">
+      <button id="mainButton" class="mic" aria-label="开始传音">
+        <span class="ripple"></span><span class="ripple outer"></span>
+        <i id="mainGlyph" data-icon="mic"></i>
+      </button>
+      <button id="mainLabel" class="mic-label">开始传音</button>
+    </div>
+    <div class="progress" id="progress" hidden>
+      <canvas id="wave"></canvas>
+      <span class="number" id="time">00:00</span>
+    </div>
+    <div id="manual" hidden>
+      <label for="code">输入电脑上显示的六位配对码</label>
+      <input id="code" class="field number" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" aria-label="配对码">
+    </div>
+    <div id="message" role="alert" hidden></div>
+    <button id="alternative" class="alternative" hidden><i id="alternativeIcon" data-icon="link-2"></i><span id="alternativeLabel">粘贴配对链接</span></button>
+  </section>
+  <footer>
+    <button class="mode-button" id="modeButton"><i id="modeGlyph" data-icon="audio-lines"></i><span id="selectedMode">清晰人声</span><i data-icon="chevron-down" id="modeArrow"></i></button>
+    <span class="divider"></span><span id="statusNote">加密传输</span>
+  </footer>
+</main>
+<dialog id="audioPreferences">
+  <div class="modal-title"><h2>拾音设置</h2><button class="iconbtn" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
+  <div class="modal-body">
+    <div id="modeChoice" class="seg soft">
+      <button id="voice" aria-pressed="true" class="selected">清晰人声</button>
+      <button id="raw" aria-pressed="false">原声</button>
+    </div>
+    <p id="modeDetail">使用设备支持的人声降噪与回声消除功能。</p>
+    <div id="micChoice">
+      <label for="micInput">麦克风</label>
+      <div class="select-wrap"><select id="micInput"><option value="">跟随系统默认输入</option></select><i data-icon="chevron-down"></i></div>
+    </div>
+    <div class="preference-row"><span>传输格式</span><span>48 kHz · 16 bit · 单声道</span></div>
+    <div class="preference-row"><span>接收地址</span><span id="address"></span></div>
+    <div class="preference-row" id="stats" hidden><span>网络往返</span><span id="latency"></span></div>
+    <p id="privacy">仅在你点按开始后使用麦克风。声桥不会保存录音。网页传音期间请保持前台。</p>
+    <button id="move" class="subtle"><i data-icon="refresh-cw"></i><span id="moveLabel">更换配对方式</span></button>
+    <button id="done" class="primary" data-close>完成</button>
+  </div>
+</dialog>
+<dialog id="linkDialog">
+  <div class="modal-title"><h2>连接电脑</h2><button class="iconbtn" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
+  <div class="modal-body">
+    <p>在接收端点「复制链接」，将完整链接粘贴到这里。</p>
+    <textarea id="linkField" rows="4" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="https://…" aria-label="配对链接"></textarea>
+    <p id="linkError" class="field-error" hidden></p>
+    <button class="primary" id="pair">确认连接</button>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="icons.js"></script><script src="common.js"></script><script src="pcm.js"></script><script src="transport.js"></script><script src="sender.js"></script>
+</body></html>

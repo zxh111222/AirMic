@@ -1,0 +1,22 @@
+AirMic · 声桥
+Copyright (C) 2026 zxh111222 and AirMic contributors
+SPDX-License-Identifier: GPL-3.0-only
+
+AirMic is free software. You can redistribute it and/or modify it under
+the terms of version 3 of the GNU General Public License as published by
+the Free Software Foundation.
+
+AirMic is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY, without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+The complete GNU GPL version 3 is in the repository's LICENSE file and
+in GPL-3.0.txt in the built packages. Corresponding source, build scripts
+and installation documentation for this release are available at
+https://github.com/zxh111222/AirMic/tree/v1.0.0
+https://github.com/zxh111222/AirMic/releases/tag/v1.0.0
+
+Third-party libraries and assets retain their respective notices and
+licenses, included alongside this file. Tailscale and virtual audio
+drivers are installed separately.
