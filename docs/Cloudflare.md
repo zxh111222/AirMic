@@ -1,16 +1,16 @@
 # 用 Cloudflare Tunnel 跨网传音
 
-手机可以用移动数据、其他 Wi-Fi 或电脑热点。接收端运行声桥和 Cloudflare 的连接器，发送端使用 Safari、Chrome 或声桥 1.1 以上版本。两端无须安装 VPN，路由器无须转发端口。
+跨网接收需要一台已配置声桥专用隧道的 Mac。手机可以用移动数据、其他 Wi-Fi 或电脑热点。Windows 和未配置专用隧道的 Mac 可以向这台 Mac 发送声音，自身只在局域网接收。发送端使用 Safari、Chrome 或声桥 1.1 及以上版本，无须安装 VPN，路由器无须转发端口。
 
 ![声桥的固定域名选项](previews/Cloudflare.png)
 
 ## 已有声桥专用隧道
 
-1. 在接收页点电脑名旁的网络，选择 **Cloudflare**。确认子域名无误，点 **开启跨网连接**。
-2. 声桥启动本机专用连接器，并用公网 HTTPS 核对这次启动的随机值。等接收页出现带锁图标和域名的二维码。
-3. 在 iPhone 上用相机扫码，选择 Safari。安卓可以用 Chrome，也可以在声桥 App 里扫码。另一台电脑选择「发送」并粘贴完整链接。点 **开始传音**，允许使用麦克风。
+1. 在接收 Mac 左侧点 **跨网连接**。声桥会直接连接本机专用配置指定的固定域名。若没有此入口，先检查下文列出的本机文件，再重新启动应用。
+2. 声桥启动本机专用连接器，并用公网 HTTPS 核对这次启动的随机值。等接收页出现新的配对二维码并核对下方的域名。
+3. 在 iPhone 上用相机扫码，选择 Safari。安卓可以用 Chrome，也可以在声桥 App 里扫码。另一台电脑选择「共享麦克风」并粘贴完整链接。点 **开始传音**，允许使用麦克风。
 4. 说话时确认接收端有波形。把系统麦克风设为声桥对应的虚拟输入，再进入语音应用。网页需要保持前台。
-5. 用完在手机点 **停止传音**。如需撤销链接，在电脑端点 **断开** 或二维码下的刷新按钮。切回局域网、关闭隧道、暂停接收或完全退出会停止本次跨网接收。
+5. 用完在手机点 **停止传音**。如需撤销链接，在电脑端点 **断开** 或二维码下的刷新按钮。点左侧 **局域网** 可切回本地。右上角 **跨网设置** 可换域名或关闭隧道。暂停接收或完全退出会停止本次跨网接收。
 
 **固定的是域名，配对链接会更新。** 只有域名无法配对。若从书签或主屏幕进入，页面会提示粘贴完整链接。电脑不在身边时，可提前通过私人渠道把「复制链接」的内容传给自己。请勿把链接贴在公开网页、工单或截图里。
 
@@ -18,21 +18,11 @@
 
 ## 第一次使用自己的域名
 
-使用一个**空闲的一级子域名**，例如 `mic.example.com`。有现成网站时，请保留主域名和已有的 DNS 记录，选择新的主机名。下面两种方式任选一种，避免给同一隧道同时运行两份指向不同源站的连接器。
+使用一个**空闲的一级子域名**，例如 `mic.example.com`。有现成网站时，请保留主域名和已有的 DNS 记录，选择新的主机名。该 Mac 的本机配置只用于它自己的声音接收，发布包不附带任何专用配置。
 
-### 方法一 · 在 Cloudflare 控制台管理连接器
+### 配置专用连接器
 
-适合已有 Cloudflare 账号，希望在控制台统一维护的用户。
-
-1. 参照 [Cloudflare 官方隧道指南](https://developers.cloudflare.com/tunnel/) 新建专用隧道。按提示在**接收电脑**安装并运行 `cloudflared`。安装命令含有密钥，请自行保管。
-2. 给这条隧道发布一个公共主机名，例如 `mic.example.com`。服务类型选 **HTTP**，地址填 `127.0.0.1:47689`。如果只有一个地址框，填 `http://127.0.0.1:47689`。不要覆盖 HTTP Host，保留外部 HTTPS 信息。该服务只在声桥开启此方式时监听。
-3. 在声桥的 **Cloudflare → 固定域名** 输入同一个子域名，再点 **开启跨网连接**。等待验证。以后继续使用同一地址。若连接器由系统服务管理，退出声桥会关闭本机接收端口，外部服务的启停仍由用户控制。
-
-请不要把隧道指向局域网端口 `47688`、管理窗口地址或其他程序。公开域名不应与已有认证页面、网站脚本或第三方分析服务混用。原生客户端需要能直接完成 WSS 握手，交互式网页登录会阻止连接。
-
-### 方法二 · 让声桥按需管理本机专用连接器
-
-适合已经按 [Cloudflare 本地管理指南](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/) 授权并新建隧道的用户。以下示例使用 `airmic` 作为全新的隧道名称。先将示例域名换成自己的空闲子域名。已经配好隧道和 DNS 的用户请跳过创建命令。
+先按 [Cloudflare 本地管理指南](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/) 授权并新建隧道。以下示例使用 `airmic` 作为全新的隧道名称。先将示例域名换成自己的空闲子域名。已经配好隧道和 DNS 的用户请跳过创建命令。
 
 ```sh
 cloudflared tunnel login
@@ -46,16 +36,18 @@ cloudflared tunnel route dns airmic mic.example.com
 | --- | --- |
 | `hostname` | UTF-8 纯文本，只写 `mic.example.com` 这样的完整子域名 |
 | `tunnel.json` | 本次 `tunnel create` 生成的专用 UUID 凭据文件，保留原有 JSON 内容 |
-| `cloudflared` 或 `cloudflared.exe` | 可选的官方连接器。也可安装到系统可执行路径，或在首次连接时由声桥下载并校验指定版本 |
+| `cloudflared` | 可选的官方连接器。也可安装到系统可执行路径，或在首次连接时由声桥下载并校验指定版本 |
 | `protocol` | 仅当 UDP 不稳定时，可在此纯文本文件写 `http2`。未设置时跟随连接器默认策略。也支持 `quic` |
 
-macOS 的目录为 `~/Library/Application Support/AirMic/Cloudflare/`，Windows 为 `%APPDATA%\AirMic\Cloudflare\`。限制目录仅当前用户访问。重启声桥即可载入。声桥使用单独的临时配置和随机回环端口，入口只匹配已配置域名，其他主机名返回 404。不会编辑其他隧道或系统自启动项。
+Mac 的目录为 `~/Library/Application Support/AirMic/Cloudflare/`。限制目录仅当前用户访问。重启声桥即可载入。声桥使用单独的临时配置和随机回环端口，入口只匹配已配置域名，其他主机名返回 404。不会编辑其他隧道或系统自启动项。
 
 请备份好单隧道凭据。不要将文件上传到仓库、发给他人或放在网页目录中。若专用凭据泄露，应立即在 Cloudflare 撤销或重建对应隧道。删除本地文件不能撤销已被复制的凭据。
 
-## 没有域名时临时使用
+## 备用地址
 
-在 **Cloudflare** 中点 **改用临时地址 → 生成临时链接**。首次使用时若缺少连接器，会从 [Cloudflare 的 GitHub Releases](https://github.com/cloudflare/cloudflared/releases) 下载公开版本，校验 SHA-256 后存到声桥配置目录。临时地址随机分配，退出后失效。此方式适合测试，可能受限流影响。[Quick Tunnels 官方说明](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+在已配置专用隧道的 Mac 上，如需临时换用控制台已管理的另一条隧道，可在右上角 **跨网设置** 中填写备用域名。该连接器需在同一台 Mac 上运行，服务指向 `http://127.0.0.1:47689`，保留外部主机名和 HTTPS 信息。声桥不会修改本机专用配置，重启后仍使用原域名。
+
+也可以在 **跨网设置** 中点 **改用临时地址 → 生成临时链接**。首次使用时若缺少连接器，会从 [Cloudflare 的 GitHub Releases](https://github.com/cloudflare/cloudflared/releases) 下载公开版本，校验 SHA-256 后存到声桥配置目录。临时地址随机分配，退出后失效。此方式适合测试，可能受限流影响。[Quick Tunnels 官方说明](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
 ## 声音质量和网络
 

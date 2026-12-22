@@ -88,15 +88,19 @@ func servePage(w http.ResponseWriter, r *http.Request, admin, cloud bool) {
 	}
 	http.ServeContent(w, r, path, time.Time{}, bytes.NewReader(data))
 }
+func (h *hub) getCertificate(_ *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cert := h.identity.cert
+	return &cert, nil
+}
+
 func (h *hub) public(w http.ResponseWriter, r *http.Request) {
 	secured(w)
 	h.mu.Lock()
 	remoteIP := net.ParseIP(clientIP(r))
 	bound, _ := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
 	host := r.Host
-	if r.TLS != nil && h.webReady() && r.TLS.ServerName == h.browser.name && host == h.webAddress() {
-		host = net.JoinHostPort(h.cfg.Network, strconv.Itoa(h.port))
-	}
 	valid := h.cloud == nil && bound != nil && h.hasNetwork() && validPath(h.cfg.Network, remoteIP, bound.IP, host, h.port)
 	h.mu.Unlock()
 	if !valid {
@@ -152,12 +156,9 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 			respondError(w, 409, "请先连接所选网络")
 			return
 		}
-		if r.URL.Query().Get("kind") == "web" {
-			if st.WebLink == "" {
-				respondError(w, 409, "请先启用网页版 HTTPS")
-				return
-			}
-			link = st.WebLink
+		if k := r.URL.Query().Get("kind"); k != "" && k != "apk" {
+			respondError(w, 400, "二维码类型无效")
+			return
 		}
 		if r.URL.Query().Get("kind") == "apk" {
 			if !st.APK {
@@ -187,7 +188,6 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		var amplitude float64
-		var domain string
 		switch arg.Action {
 		case "scan":
 			err = h.rescan()
@@ -197,14 +197,6 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 			err = h.configure(arg.Config, true)
 		case "cloud":
 			err = h.startCloud(arg.Mode, arg.Domain)
-		case "web-domain":
-			domain, err = h.prepareWeb(r.Context(), "")
-		case "web-cert":
-			if arg.Domain == "" {
-				err = fmt.Errorf("请先确认设备域名")
-			} else {
-				domain, err = h.prepareWeb(r.Context(), arg.Domain)
-			}
 		case "test":
 			amplitude, err = h.check()
 		case "select":
@@ -214,7 +206,7 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 				time.Sleep(180 * time.Millisecond)
 				err = h.rescan()
 			}
-		case "sound", "driver", "permissions", "microphone", "tailscale", "cloudflare":
+		case "sound", "driver", "permissions", "microphone", "cloudflare":
 			err = openSettings(arg.Action)
 		default:
 			err = h.toggle(arg.Action, arg.Value)
@@ -223,7 +215,7 @@ func (h *hub) local(w http.ResponseWriter, r *http.Request) {
 			respondError(w, 400, err.Error())
 			return
 		}
-		respond(w, map[string]any{"state": h.state(), "amplitude": amplitude, "domain": domain})
+		respond(w, map[string]any{"state": h.state(), "amplitude": amplitude})
 	default:
 		http.NotFound(w, r)
 	}

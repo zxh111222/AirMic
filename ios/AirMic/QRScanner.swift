@@ -22,9 +22,9 @@ final class QRScanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
         preview = layer
         view.layer.addSublayer(layer)
 
-        let mint = UIColor(red: 0.52, green: 0.92, blue: 0.88, alpha: 1)
+        let rose = UIColor(red: 1, green: 0.57, blue: 0.73, alpha: 1)
         border.layer.borderWidth = 2
-        border.layer.borderColor = mint.cgColor
+        border.layer.borderColor = rose.cgColor
         border.layer.cornerRadius = 26
         border.layer.cornerCurve = .continuous
         border.isUserInteractionEnabled = false

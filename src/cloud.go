@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -42,7 +43,17 @@ type cloudTunnel struct {
 }
 
 func cloudDir(dir string) string { return filepath.Join(dir, "Cloudflare") }
+
+// Remote reception is opt-in on a Mac with its own local tunnel profile.
+// A distributed binary or a sending computer never inherits that profile.
 func savedCloudHost(dir string) string {
+	if dir == "" || runtime.GOOS != "darwin" {
+		return ""
+	}
+	st, err := os.Stat(filepath.Join(cloudDir(dir), "tunnel.json"))
+	if err != nil || !st.Mode().IsRegular() {
+		return ""
+	}
 	data, err := os.ReadFile(filepath.Join(cloudDir(dir), "hostname"))
 	host := strings.ToLower(strings.TrimSpace(string(data)))
 	if err != nil || !cloudHostname(host) {
@@ -124,7 +135,7 @@ func (h *hub) cloudHandler(c *cloudTunnel) http.HandlerFunc {
 		case "/bridge":
 			h.sealedStream(w, r, c, host, secret)
 		case "/", "/sender.html", "/airmic.webmanifest", "/icon-192.png", "/icon-512.png",
-			"/base.css", "/sender.css", "/nightbridge.jpg", "/common.js", "/icons.js", "/pcm.js",
+			"/base.css", "/sender.css", "/ribbon.jpg", "/common.js", "/icons.js", "/pcm.js",
 			"/sealed.js", "/transport.js", "/sender.js":
 			servePage(w, r, false, true)
 		default:
@@ -139,6 +150,9 @@ func (h *hub) startCloud(mode, domain string) error {
 	return h.startCloudLocked(mode, domain)
 }
 func (h *hub) startCloudLocked(mode, domain string) error {
+	if runtime.GOOS != "darwin" || h.fixedHost == "" {
+		return errors.New("跨网接收需要在 Mac 上配置本机专用隧道")
+	}
 	if h.disabled || h.closing {
 		return errors.New("请先恢复接收")
 	}
@@ -162,7 +176,6 @@ func (h *hub) startCloudLocked(mode, domain string) error {
 	}
 	h.stopCloudLocked()
 	h.rotate()
-	h.browser = nil
 	h.lastError = ""
 	c := &cloudTunnel{mode: mode, host: domain, phase: "starting", proof: randomString(20), slots: make(chan struct{}, 12)}
 	h.cloud = c

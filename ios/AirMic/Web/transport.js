@@ -246,7 +246,7 @@ class LevelGraph {
     ctx.lineCap='round';ctx.lineWidth=3;
     for(let i=0;i<count;i++){
       const v=this.history[96-count+i],x=(i+.5)*w/count,scale=Math.max(.35,Math.pow(v,2.2)*h*.43);
-      ctx.strokeStyle=v>.96?'#ffb692':v>0?'#79eed1':'rgba(178,232,239,.35)';
+      ctx.strokeStyle=v>.96?'#c42842':v>0?'#df407c':'#efcfdb';
       ctx.beginPath();ctx.moveTo(x,h*.5-scale);ctx.lineTo(x,h*.5+scale);ctx.stroke();
     }
   }

@@ -9,14 +9,14 @@
 
 ## 1 · 先让电脑准备好
 
-1. 从 [GitHub Releases](https://github.com/zxh111222/AirMic/releases/latest) 下载桌面包，解压后打开声桥，停留在「接收」。
+1. 从 [GitHub Releases](https://github.com/zxh111222/AirMic/releases/latest) 下载桌面包，解压后打开声桥，点左侧的「局域网」。已配置专用隧道的 Mac 也可选「跨网连接」。
 2. 打开「设置 → 声音」。如果找不到虚拟音频设备，在 Mac 上可安装 [BlackHole 2ch](https://existential.audio/blackhole/)，Windows 上可安装 [VB-CABLE](https://vb-audio.com/Cable/)。已有可用虚拟设备时直接使用。
 3. 把系统麦克风输入切到对应虚拟设备。Windows 选 `CABLE Output`，声桥写入 `CABLE Input`。扬声器输出保留原来的音箱或耳机。
 4. 确认没有其他应用正在监听，点「检测回路」。检测通过后再连接手机。
 
 ## 2 · 用 Safari 打开或添加到主屏幕
 
-1. 手机和电脑连入同一局域网。Mac 可以使用网线，手机可以用 Wi-Fi。不同网络请先按第 4 节操作。
+1. 手机和电脑连入同一局域网。电脑可以使用网线，手机可以用 Wi-Fi。不同网络发送到已配置专用隧道的 Mac 时请先按第 4 节操作。
 2. 用 iPhone 自带的相机，扫**正在运行的声桥接收窗口**中的二维码。打开 Safari，核对地址。请不要扫文档里的示例图，也不要扫安卓下载码。
 3. 如果 Safari 提示证书无法验证，请先取消，按照第 4 节使用受信任的 HTTPS，或按第 3 节安装原生版。不要安装来历不明的证书，也无需关闭系统安全保护。
 4. 网页打开后，点「开始传音」，允许使用麦克风和必要的本地网络权限。说话时，手机和电脑应同时显示波形。传音期间请保持网页可见。
@@ -41,18 +41,12 @@
 
 ### Cloudflare · 手机无需 VPN
 
-1. 在电脑声桥接收页点电脑名旁的网络，选择 **Cloudflare**。有固定域名时确认配置后点「开启跨网连接」。临时使用可选「改用临时地址」。[固定域名设置说明](https://github.com/zxh111222/AirMic/blob/main/docs/Cloudflare.md)
+1. 在已配置专用隧道的 Mac 左侧点 **跨网连接**，声桥会启动隧道并验证固定域名。Windows 和未配置的 Mac 仅在局域网接收。[固定域名设置说明](https://github.com/zxh111222/AirMic/blob/main/docs/Cloudflare.md)
 2. 公网地址验证成功后，用 iPhone 相机扫码，选择 Safari 打开。也可以通过私人渠道传递完整链接，在 Safari 打开或在已签名的原生 App 中粘贴。单独打开固定域名时需要粘贴链接。请勿公开带有 `#am1.` 的链接。
 3. 点「开始传音」并允许麦克风。Safari 和主屏幕网页要保持在前台。清晰人声约 1.92 MB/分钟，原声约 5.76 MB/分钟，另有网络开销。
 4. 电脑退出、切换网络、更新二维码或主动断开后，旧链接会失效。域名不变，重新扫码或复制最新完整链接即可。
 
-### Tailscale · 两台设备加入同一专用网络
-
-1. 在电脑和 iPhone 安装 [Tailscale](https://tailscale.com/download)。登录同一个专用网络，两端开启连接并允许互访。在 iPhone 上按提示批准 VPN。
-2. 在电脑声桥接收页点击电脑名旁的「局域网 → Tailscale → 刷新」。核对 Tailscale 显示的本机 `100.x` 地址，选择后点「使用此网络」。
-3. **原生 App** 使用主界面生成的新二维码，或私下发送「复制链接」得到的完整链接，在 App 中粘贴。原生版验证二维码中的证书指纹，无须另装根证书。
-4. **Safari** 在 Tailscale 管理页启用 MagicDNS 和 HTTPS Certificates。进入声桥「手机 App → Tailscale 网页版 → 检查本机域名」。申请公开受信任证书会将完整设备域名记录在公开的证书透明度日志中。接受这一点后再点「同意并获取网页证书」。用系统相机扫这里的网页二维码，或复制这里的网页链接到 Safari。[Tailscale HTTPS 说明](https://tailscale.com/docs/how-to/set-up-https-certificates)
-5. 外出前保持接收端开机，可在「网络与电源」开启「保持电脑唤醒」。接收端退出、换码或主动断开后，请使用新链接。跨网传输约需 6 MB/分钟，另有少量 VPN 流量。
+外出前保持电脑开机、联网，可在「设置 → 网络与电源」开启「保持电脑唤醒」。用完后停止传音，点电脑左侧的「局域网」关闭跨网接收。
 
 ## 5 · 在电脑上使用语音
 

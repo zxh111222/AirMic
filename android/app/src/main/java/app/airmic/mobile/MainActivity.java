@@ -38,7 +38,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.rgb(11,18,25));
+        frame.setBackgroundColor(Color.rgb(255,251,253));
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             frame.setOnApplyWindowInsetsListener((v,ins)->{
@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
             });
         }
         page=new WebView(this);
-        page.setBackgroundColor(Color.rgb(11,18,25));
+        page.setBackgroundColor(Color.rgb(255,251,253));
         page.getSettings().setJavaScriptEnabled(true);
         page.getSettings().setDomStorageEnabled(true);
         page.getSettings().setAllowFileAccess(false);

@@ -18,7 +18,7 @@ import (
 var winMu sync.Mutex
 var window webview.WebView
 
-func tailCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
+func connectorCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return cmd
@@ -32,7 +32,7 @@ func runWindow(url string) {
 	root := os.Getenv("LOCALAPPDATA")
 	view := webview.NewWithOptions(webview.WebViewOptions{
 		DataPath: filepath.Join(root, "AirMic", "WebView"), AutoFocus: true,
-		WindowOptions: webview.WindowOptions{Title: "声桥 AirMic", Width: 890, Height: 600, Center: true, IconId: 1},
+		WindowOptions: webview.WindowOptions{Title: "声桥 AirMic", Width: 890, Height: 606, Center: true, IconId: 1},
 	})
 	if view == nil {
 		startupError("无法创建窗口，请先安装 Microsoft Edge WebView2 运行时。", false)
@@ -43,7 +43,7 @@ func runWindow(url string) {
 	winMu.Unlock()
 	defer view.Destroy()
 	view.SetSize(755, 520, webview.HintMin)
-	dark := uint32(1)
+	dark := uint32(0)
 	windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute").Call(uintptr(view.Window()), 20, uintptr(unsafe.Pointer(&dark)), 4)
 	view.Init(`for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault(),true)`)
 	view.Navigate(url)
@@ -98,8 +98,6 @@ func openSettings(action string) error {
 	switch action {
 	case "cloudflare":
 		target = "https://developers.cloudflare.com/tunnel/"
-	case "tailscale":
-		target = "https://tailscale.com/download"
 	case "driver":
 		target = "https://vb-audio.com/Cable/"
 	case "permissions":

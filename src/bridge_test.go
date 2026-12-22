@@ -36,7 +36,10 @@ func testServer(t *testing.T, real bool) (*servers, *testSink) {
 	sink := &testSink{}
 	if !real {
 		h.cfg.Device = "test"
-		h.routes = routeList{[]device{{"test", "test", "test", true}}, "test"}
+		h.listRoutes = func() routeList {
+			return routeList{Devices: []device{{"test", "test", "test", true}}, Default: "test"}
+		}
+		h.routes = h.listRoutes()
 		h.factory = func(id string) (audioSink, error) { return sink, nil }
 	} else if h.cfg.Device != os.Getenv("AIRMIC_TEST_ROUTE") {
 		t.Skip("Test requires specified default virtual input")

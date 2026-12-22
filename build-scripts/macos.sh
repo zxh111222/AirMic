@@ -16,7 +16,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 plutil -lint macos/Info.plist
 cp macos/Info.plist "$APP/Contents/"
-swift build-scripts/icon.swift design/airmic.png "$WORK/AirMic.iconset"
+swift build-scripts/icon.swift design/rose.png "$WORK/AirMic.iconset"
 iconutil -c icns -o "$APP/Contents/Resources/AirMic.icns" "$WORK/AirMic.iconset"
 if [ -f release/AirMic.apk ]; then cp release/AirMic.apk "$APP/Contents/Resources/"; fi
 cp -R docs/licenses "$APP/Contents/Resources/"

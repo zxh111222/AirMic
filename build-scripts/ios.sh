@@ -4,10 +4,10 @@ cd "$(dirname "$0")/.."
 export COPYFILE_DISABLE=1
 APP=ios/AirMic
 mkdir -p "$APP/Web" "$APP/Licenses" "$APP/Assets.xcassets/AppIcon.appiconset" release
-cp src/web/{airmic.webmanifest,base.css,common.js,icon-192.png,icon-512.png,icons.js,nightbridge.jpg,pcm.js,sealed.js,sender.css,sender.html,sender.js,transport.js} "$APP/Web/"
+cp src/web/{airmic.webmanifest,base.css,common.js,icon-192.png,icon-512.png,icons.js,ribbon.jpg,pcm.js,sealed.js,sender.css,sender.html,sender.js,transport.js} "$APP/Web/"
 cp docs/licenses/{AirMic,Lucide}.txt "$APP/Licenses/"
 cp LICENSE "$APP/Licenses/GPL-3.0.txt"
-sips -z 1024 1024 design/airmic.png --out "$APP/Assets.xcassets/AppIcon.appiconset/AppIcon.png" >/dev/null
+sips -z 1024 1024 design/rose.png --out "$APP/Assets.xcassets/AppIcon.appiconset/AppIcon.png" >/dev/null
 plutil -lint "$APP/Info.plist" ios/AirMic.xcodeproj/project.pbxproj
 swiftc -frontend -parse "$APP"/*.swift
 if xcrun --sdk iphonesimulator --show-sdk-path >/dev/null 2>&1; then

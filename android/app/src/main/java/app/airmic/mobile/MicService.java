@@ -82,7 +82,7 @@ public final class MicService extends Service {
         Notification.Builder n=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.mic)
             .setContentTitle(!connected?"声桥 · 正在连接":paused?"声桥 · 已暂停":muted?"声桥 · 电脑已静音":"声桥 · 正在传音")
             .setContentText(connected?"接收端  "+host:"正在验证接收端证书")
-            .setColor(0xff71dfd2).setOngoing(true).setOnlyAlertOnce(true)
+            .setColor(0xffc92865).setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(view).setVisibility(Notification.VISIBILITY_PRIVATE).setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE);
         if(Build.VERSION.SDK_INT>=31)n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);

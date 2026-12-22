@@ -39,15 +39,16 @@ async function run(){
     await desk.goto(control);
     await desk.waitForSelector('#connection');
     if(!before.cloud.mode){
-      await desk.click('#connection');await desk.click('#cloudTab');
-      assert(await desk.inputValue('#cloudDomain')===before.cloud.fixed,'profile not loaded');
-      await desk.click('#cloudSwitch');
-      assert(await desk.isHidden('#domainBox'));
-      await desk.click('#cloudSwitch');await desk.click('#cloudConnect');
+      await desk.click('#cloudTab');
+      assert(await desk.isHidden('#linkMode'),'configured tunnel should start in one click');
     }
     const current=await until(s=>s.cloud.phase==='ready',99000);
     assert(current.link.includes('/#am1.')&&!current.pin&&!current.apk,'unprotected entry point');
     await desk.waitForSelector('#cloudBadge');await desk.waitForSelector('#qrImage[src]');
+    await desk.click('#connection');
+    assert(await desk.inputValue('#cloudDomain')===before.cloud.fixed,'profile not loaded');
+    await desk.click('#cloudSwitch');assert(await desk.isHidden('#domainBox'));
+    await desk.click('#cloudSwitch');await desk.click('#cloudConnect');
     assert(await desk.isHidden('#pin'));
     console.log('PASS desktop UI and verified public address');
     const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:isWebKit?'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Mobile Safari/537.36'});

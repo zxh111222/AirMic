@@ -63,7 +63,7 @@ func main() {
 	defer s.close()
 	if *cloud {
 		if h.fixedHost == "" {
-			startupError("未配置声桥专用隧道。请先在连接设置中配置域名。", *headless)
+			startupError("跨网接收需要在 Mac 上配置本机专用隧道。", *headless)
 			return
 		}
 		if err := h.startCloud("fixed", h.fixedHost); err != nil {

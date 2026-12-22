@@ -13,13 +13,10 @@ import Foundation
     static func main() throws {
         guard let link = readLine() else { die("missing pairing link") }
         let peer = try Pairing(link)
-        for address in ["127.0.0.1","8.8.8.8","100.128.1.1","100.100.100.100","100.115.92.1","172.32.0.10","192.168.001.01","192.168.1.355","me@example.com"] {
+        for address in ["127.0.0.1","8.8.8.8","100.91.22.33","100.128.1.1","100.100.100.100","100.115.92.1","172.32.0.10","192.168.001.01","192.168.1.355","me@example.com"] {
             if (try? Pairing(link.replacingOccurrences(of: peer.host, with: address))) != nil { die("unexpected address \(address)") }
         }
-        if peer.cloudKey == nil {
-            let remote = try Pairing(link.replacingOccurrences(of: peer.host, with: "100.91.22.33"))
-            guard remote.socket.host == "100.91.22.33" else { die("tailnet IP not parsed") }
-        } else {
+        if peer.cloudKey != nil {
             guard peer.socket.path == "/bridge", peer.socket.port == nil, peer.token.isEmpty else { die("wrong cloud target") }
         }
         for rate in [16000, 44100, 48000, 96000] {

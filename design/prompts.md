@@ -1,6 +1,18 @@
 # 声桥的视觉素材
 
-三幅原图由内置 ImageGen 生成。项目中的小图为打包时的尺寸与格式转换。
+以下原图由内置 ImageGen 生成。打包时按各平台要求转换尺寸与格式。
+
+## 1.2 · 浅粉声波图标 · rose.png
+
+Use case: logo-brand. Generate the new official AirMic app icon for a premium wireless microphone utility. Artwork only, square, 1024 × 1024 or larger, front orthographic. Reference image shows our current dark icon. Keep exactly its familiar centered five-bar silhouette, the parallel tilt, equal-width bars and rounded ends, and restyle in a new light rose palette. Exactly FIVE raised pill-shaped equal-width crystal audio bars, short medium tall medium short, lower ends forming a mirrored arch, all leaning clockwise 12 degrees, evenly spaced. The whole waveform mark spans 65 percent of canvas width, centered. Brilliant refined translucent rose glass, deep raspberry-pink at the lower beveled contours with warm pink coral internal refraction, luminous pale cherry petal edge highlights, fine white specular detail on the upper left edge. Use saturated rich rose, with enough contrast throughout the bar height for the tiny 16px icon. Soft pink contact shadows just beneath each sculpted glass bar. Calm uninterrupted pearl-white background with the faintest luminous blush, flush square full bleed all the way to edges. Precious machined glass with understated depth. Minimal and elegant. No surrounding shape, no outer tile or frame, no rounded mask, no background objects, no gradients outside the bars except faint pink ambient light, no caption, no letters or text, no UI, no sparkles, no green, no cyan, no dark ground.
+
+## 1.2 · 声波背景 · ribbon.png
+
+Use case: abstract branded illustration. Generate ONLY a wide landscape 3:1 subtle background asset for a minimalist premium light-mode microphone app. Pure seamless white #ffffff background. One very airy fine-line sound wave passes from the left edge THROUGH to the right edge, composed of many ultra fine smooth parallel translucent rose-pink and pale coral curved flowing silk filaments all moving together. Refined mathematically clean SINE curves, a single elegant crossing left of center, rise and dip subtly on opposite sides, like soft sheer gauze in a breeze with fine blush mesh detail. The waves are clearly petal pink on white, not red or purple. Make an interesting but restrained elegant undulation near the left 15% and right 15%, behind a centered subject that will be added later; at the very center the ribbon should be narrow and calm. The graphic occupies ONLY the middle horizontal 40 percent of the height. Mostly pure white image, upper and lower thirds completely blank white. Crisp high-resolution smooth render. Very ethereal, very light and serene, high-end editorial. Wide cinematic aspect. No translucent solid shape, no border, no characters or lettering, no application, no QR code, no controls, no icon, no typography, no symbol, no glow/bloom, no sparkles, no objects, no equalizer bars, no noise or grunge.
+
+## 1.0 和 1.1 设计存档
+
+以下素材仅保留用于记录早期设计过程。
 
 ## 夜桥 · nightbridge.png
 

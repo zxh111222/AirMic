@@ -19,7 +19,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-
 	"sort"
 	"strconv"
 	"strings"
@@ -27,9 +26,8 @@ import (
 )
 
 type network struct {
-	IP     string `json:"ip"`
-	Name   string `json:"name"`
-	Remote bool   `json:"remote"`
+	IP   string `json:"ip"`
+	Name string `json:"name"`
 }
 type identity struct {
 	cert        tls.Certificate
@@ -37,22 +35,10 @@ type identity struct {
 	pin         string
 }
 
-// Tailscale allocates addresses from RFC 6598. Never treat a carrier
-// address by itself as proof of membership; the destination must also be
-// a local tunnel interface, and TLS plus pairing are always required.
-func overlay(ip net.IP) bool {
-	a := ip.To4()
-	if a == nil || a[0] != 100 || a[1] < 64 || a[1] > 127 {
-		return false
-	}
-	return !(a[1] == 100 && (a[2] == 0 || a[2] == 100)) && !(a[1] == 115 && (a[2] == 92 || a[2] == 93))
-}
-func tunnelName(name string) bool {
-	s := strings.ToLower(name)
-	return strings.Contains(s, "tailscale") || strings.HasPrefix(s, "utun") || strings.HasPrefix(s, "tun") || strings.Contains(s, "wireguard")
-}
+// Direct links use private IPv4, link-local or a loopback test receiver.
+// A public connection must use the separate HTTPS tunnel and its own key.
 func private(ip net.IP) bool {
-	return ip != nil && ip.To4() != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || overlay(ip))
+	return ip != nil && ip.To4() != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast())
 }
 func localNetworks(localOnly bool) []network {
 	var list []network
@@ -68,22 +54,15 @@ func localNetworks(localOnly bool) []network {
 				if err != nil || !private(ip) || ip.IsLoopback() {
 					continue
 				}
-				remote := overlay(ip)
-				if remote && !tunnelName(iface.Name) {
-					continue
-				}
-				list = append(list, network{ip.String(), iface.Name, remote})
+				list = append(list, network{ip.String(), iface.Name})
 			}
 		}
 	}
 	// Prefer ordinary home networks over tunnels, link-local and VM adapters.
 	rank := func(n network) int {
 		v := 0
-		if n.Remote {
-			v += 12
-		}
 		name := strings.ToLower(n.Name)
-		for _, skip := range []string{"tun", "vmnet", "vethernet", "tailscale", "virtualbox", "bridge", "vpn", "hyper-v"} {
+		for _, skip := range []string{"tun", "vmnet", "vethernet", "vpnkit", "virtualbox", "bridge", "vpn", "hyper-v"} {
 			if strings.Contains(name, skip) {
 				v += 10
 				break
@@ -99,7 +78,7 @@ func localNetworks(localOnly bool) []network {
 	}
 	sort.SliceStable(list, func(i, j int) bool { return rank(list[i]) < rank(list[j]) })
 	if len(list) == 0 {
-		return []network{{"127.0.0.1", "本机", false}}
+		return []network{{"127.0.0.1", "本机"}}
 	}
 	return list
 }
@@ -215,7 +194,7 @@ func validPath(selected string, remote, local net.IP, host string, port int) boo
 	if local.String() != selected {
 		return false
 	}
-	return remote.IsLoopback() || overlay(remote) == overlay(local)
+	return private(local)
 }
 
 type destination struct {

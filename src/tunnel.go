@@ -83,7 +83,7 @@ func tunnelCommand(ctx context.Context, dir, bin, work, host, origin string, qui
 	if err := os.WriteFile(cfg, []byte(config), 0600); err != nil {
 		return nil, errors.New("无法写入临时隧道配置。")
 	}
-	cmd := tailCommand(ctx, bin, args...)
+	cmd := connectorCommand(ctx, bin, args...)
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "USERPROFILE=" + work, "LC_ALL=C", "NO_AUTOUPDATE=true"}
 	for _, key := range []string{"SystemRoot", "WINDIR", "PATH", "TMP", "TEMP", "TMPDIR"} {

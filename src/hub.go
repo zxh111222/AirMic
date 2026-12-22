@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,7 +15,7 @@ import (
 	"unicode/utf8"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 type settings struct {
 	Device  string `json:"device"`
@@ -36,8 +35,8 @@ type hub struct {
 	configDir                string
 	localOnly                bool
 	routes                   routeList
+	listRoutes               func() routeList
 	identity                 identity
-	browser                  *browserCert
 	cloud                    *cloudTunnel
 	fixedHost                string
 	cloudSecret              string
@@ -98,7 +97,6 @@ type status struct {
 	Remote   bool       `json:"remote"`
 	Offline  bool       `json:"offline"`
 	Awake    bool       `json:"awake"`
-	WebLink  string     `json:"webLink,omitempty"`
 	Cloud    cloudState `json:"cloud"`
 }
 
@@ -108,7 +106,7 @@ func newHub(dir string, localOnly bool) (*hub, error) {
 			return nil, err
 		}
 	}
-	h := &hub{configDir: dir, localOnly: localOnly, admin: randomString(32), factory: openSink,
+	h := &hub{configDir: dir, localOnly: localOnly, admin: randomString(32), factory: openSink, listRoutes: routes,
 		cfg: settings{Gain: 100, Delay: 40}, cloudDelay: 80, tries: map[string]int{}, assets: map[string]string{}}
 	if dir != "" {
 		h.fixedHost = savedCloudHost(dir)
@@ -167,9 +165,12 @@ func (h *hub) link() string {
 	}
 	return fmt.Sprintf("https://%s:%d/#%s.%s", h.cfg.Network, h.port, h.token, h.identity.pin)
 }
+func (h *hub) hasNetwork() bool {
+	return slices.ContainsFunc(h.nets, func(n network) bool { return n.IP == h.cfg.Network })
+}
 func (h *hub) rescan() error {
 	list := localNetworks(h.localOnly)
-	devices := routes()
+	devices := h.listRoutes()
 	if devices.Devices == nil {
 		devices.Devices = []device{}
 	}
@@ -183,22 +184,15 @@ func (h *hub) rescan() error {
 		h.identity = id
 		h.nets = list
 		if !h.hasNetwork() {
-			h.browser = nil
 			if h.cfg.Network != "" && h.cloud == nil {
 				h.rotate()
 				if h.live != nil {
 					h.releaseLocked("网络已改变，请重新配对")
 				}
 			}
-			// A lost VPN must not silently re-open the receiver on Wi-Fi.
-			// Keep the selected private address until it returns or the user
-			// explicitly chooses another interface.
-			if h.cloud == nil && !overlay(net.ParseIP(h.cfg.Network)) {
-				h.cfg.Network = list[0].IP
-				if list[0].Remote {
-					h.cfg.Delay = 80
-				}
-			}
+			// Keep the fallback LAN address fresh during a tunnel session.
+			// No LAN endpoint is accessible until that session ends.
+			h.cfg.Network = list[0].IP
 		}
 	}
 	h.routes = devices
@@ -239,12 +233,12 @@ func (h *hub) state() status {
 	defer h.mu.Unlock()
 	st := status{Version: version, OS: runtime.GOOS, Host: h.hostname, Config: h.cfg, Cert: h.identity.fingerprint, Networks: h.nets, Routes: h.routes,
 		Disabled: h.disabled, Muted: h.muted, Testing: h.testing, Problem: h.lastError, Link: h.link(), Pin: h.pin, APK: h.assets["android"] != "",
-		Remote: overlay(net.ParseIP(h.cfg.Network)), Offline: !h.hasNetwork(), WebLink: h.webLink(), Awake: h.releaseAwake != nil}
+		Offline: !h.hasNetwork(), Awake: h.releaseAwake != nil}
 	st.Cloud.Fixed = h.fixedHost
 	if c := h.cloud; c != nil {
 		st.Config.Delay = h.currentDelay()
 		st.Cloud.Mode, st.Cloud.Host, st.Cloud.Phase, st.Cloud.Note = c.mode, c.host, c.phase, c.note
-		st.Pin, st.WebLink, st.APK = "", "", false
+		st.Pin, st.APK = "", false
 		st.Remote, st.Offline = true, st.Link == ""
 	}
 	if s := h.live; s != nil {
@@ -409,7 +403,6 @@ func (h *hub) configure(cfg settings, switchNetwork bool) error {
 	if cfg.Network != h.cfg.Network || switchNetwork && h.cloud != nil {
 		h.stopCloudLocked()
 		h.rotate()
-		h.browser = nil
 		h.lastError = ""
 	}
 	h.cfg = cfg

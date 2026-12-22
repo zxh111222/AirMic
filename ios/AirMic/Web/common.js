@@ -57,7 +57,16 @@ function closeModal(){
 function dialog(id){
   closeModal();
   const d=$(id);
-  if(d&&!d.open)d.showModal();
+  if(!d||d.open)return;
+  const title=d.querySelector('.modal-title h2');
+  if(title){
+    if(!title.id)title.id=id+'Label';
+    d.setAttribute('aria-labelledby',title.id);
+    title.tabIndex=-1;
+    title.setAttribute('autofocus','');
+  }
+  d.showModal();
+  d.scrollTop=0;
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-close]'))closeModal();

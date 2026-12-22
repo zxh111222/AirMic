@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"runtime"
-	"strings"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -38,7 +37,20 @@ type waveFormat struct {
 	Align, Bits, Extra uint16
 }
 
-var pcm16 = waveFormat{1, 2, rate, rate * 4, 4, 16, 0}
+// Prefer dual mono, but some virtual recording endpoints expose only
+// one channel. WinMM converts the sample rate in shared mode.
+func openPCM(proc *windows.LazyProc, handle *uintptr, id, callback, flags uintptr) (int, uintptr) {
+	const badFormat = 32 // WAVERR_BADFORMAT
+	for _, channels := range []uint16{2, 1} {
+		align := channels * 2
+		fmt16 := waveFormat{1, channels, rate, rate * uint32(align), align, 16, 0}
+		code, _, _ := proc.Call(uintptr(unsafe.Pointer(handle)), id, uintptr(unsafe.Pointer(&fmt16)), callback, 0, flags)
+		if code != badFormat {
+			return int(channels), code
+		}
+	}
+	return 0, badFormat
+}
 
 type waveCaps struct {
 	MID, PID           uint16
@@ -81,57 +93,28 @@ func names(input bool) map[uintptr]string {
 	}
 	return items
 }
-func cableName(name string, input bool) string {
-	upper := strings.ToUpper(name)
-	suffix := " INPUT"
-	if input {
-		suffix = " OUTPUT"
-	}
-	for _, k := range []string{"CABLE", "CABLE-A", "CABLE-B", "CABLE-C", "CABLE-D"} {
-		if strings.HasPrefix(upper, k+suffix+" (") || upper == k+suffix {
-			return k
-		}
-	}
-	return ""
-}
 func routes() routeList {
 	inputs, outputs := names(true), names(false)
 	var current, flags uint32
 	e, _, _ := mm.NewProc("waveInMessage").Call(uintptr(0xffffffff), mapperPreferredGet,
 		uintptr(unsafe.Pointer(&current)), uintptr(unsafe.Pointer(&flags)))
-	result := routeList{Devices: []device{}}
-	if e == 0 {
-		result.Default = inputs[uintptr(current)]
-	}
-	for _, key := range []string{"CABLE", "CABLE-A", "CABLE-B", "CABLE-C", "CABLE-D"} {
-		in, output := "", ""
-		for _, label := range inputs {
-			if cableName(label, true) == key {
-				in = label
-			}
-		}
-		for _, label := range outputs {
-			if cableName(label, false) == key {
-				output = label
-			}
-		}
-		if in == "" || output == "" {
-			continue
-		}
-		result.Devices = append(result.Devices, device{key, key + " Input", key + " Output", in == result.Default})
-		if in == result.Default {
-			result.Default = key + " Output"
-		}
-	}
+	result, _ := winCableRoutes(inputs, outputs, uintptr(current), e == 0)
 	return result
 }
+
+// Resolve both ends again for each open. WinMM indices can change when a
+// headset or USB device is connected between selecting a cable and pairing.
 func findWaveID(key string, input bool) (uintptr, error) {
-	for id, label := range names(input) {
-		if key != "" && cableName(label, input) == key {
-			return id, nil
+	_, pairs := winCableRoutes(names(true), names(false), 0, false)
+	for _, p := range pairs {
+		if p.ID == key {
+			if input {
+				return p.capture, nil
+			}
+			return p.render, nil
 		}
 	}
-	return 0, errors.New("找不到 VB-CABLE，请检查声音设置")
+	return 0, errors.New("虚拟麦克风未就绪，请检查播放和录音设备后重新检测")
 }
 func selectInput(id string) error { return openSettings("sound") }
 
@@ -142,11 +125,12 @@ type waveBlock struct {
 	prepared bool
 }
 type windowsSink struct {
-	handle uintptr
-	evt    windows.Handle
-	pin    runtime.Pinner
-	blocks [3]waveBlock
-	index  int
+	handle   uintptr
+	evt      windows.Handle
+	pin      runtime.Pinner
+	blocks   [3]waveBlock
+	index    int
+	channels int
 }
 
 func openSink(key string) (audioSink, error) {
@@ -159,7 +143,8 @@ func openSink(key string) (audioSink, error) {
 	if err != nil {
 		return nil, err
 	}
-	code, _, _ := waveOutOpen.Call(uintptr(unsafe.Pointer(&s.handle)), id, uintptr(unsafe.Pointer(&pcm16)), uintptr(s.evt), 0, callbackEvent)
+	channels, code := openPCM(waveOutOpen, &s.handle, id, uintptr(s.evt), callbackEvent)
+	s.channels = channels
 	if code != 0 {
 		windows.CloseHandle(s.evt)
 		return nil, fmt.Errorf("无法打开虚拟设备 (%d)", code)
@@ -168,7 +153,7 @@ func openSink(key string) (audioSink, error) {
 	for i := range s.blocks {
 		b := &s.blocks[i]
 		b.h.Data = &b.data[0]
-		b.h.Length = uint32(unsafe.Sizeof(b.data))
+		b.h.Length = uint32(quantum * channels * 2)
 		if rc, _, _ := waveOutPrepare.Call(s.handle, uintptr(unsafe.Pointer(&b.h)), whSize); rc != 0 {
 			s.Close()
 			return nil, fmt.Errorf("准备音频缓冲失败 (%d)", rc)
@@ -178,6 +163,9 @@ func openSink(key string) (audioSink, error) {
 	return s, nil
 }
 func (s *windowsSink) Write(frame []int16) error {
+	if len(frame) != quantum {
+		return errors.New("播放缓冲长度有误")
+	}
 	b := &s.blocks[s.index]
 	s.index = (s.index + 1) % len(s.blocks)
 	deadline := time.Now().Add(750 * time.Millisecond)
@@ -193,10 +181,7 @@ func (s *windowsSink) Write(frame []int16) error {
 			return err
 		}
 	}
-	for i, x := range frame {
-		b.data[2*i] = x
-		b.data[2*i+1] = x
-	}
+	packWinPCM(b.data[:], frame, s.channels)
 	if rc, _, _ := waveOutWrite.Call(s.handle, uintptr(unsafe.Pointer(&b.h)), whSize); rc != 0 {
 		return fmt.Errorf("写入虚拟设备失败 (%d)", rc)
 	}
@@ -221,10 +206,11 @@ func startProbe(key string) (func() float64, error) {
 		return nil, err
 	}
 	var handle uintptr
-	if code, _, _ := waveInOpen.Call(uintptr(unsafe.Pointer(&handle)), id, uintptr(unsafe.Pointer(&pcm16)), 0, 0, 0); code != 0 {
+	channels, code := openPCM(waveInOpen, &handle, id, 0, 0)
+	if code != 0 {
 		return nil, fmt.Errorf("无法读取虚拟输入 (%d)，请检查麦克风权限", code)
 	}
-	data := make([]int16, rate*2*2)
+	data := make([]int16, rate*channels*2)
 	hdr := &header{Data: &data[0], Length: uint32(len(data) * 2)}
 	pin := new(runtime.Pinner)
 	pin.Pin(hdr)
@@ -235,7 +221,7 @@ func startProbe(key string) (func() float64, error) {
 		waveInClose.Call(handle)
 		pin.Unpin()
 	}
-	code, _, _ := waveInPrepare.Call(handle, uintptr(unsafe.Pointer(hdr)), whSize)
+	code, _, _ = waveInPrepare.Call(handle, uintptr(unsafe.Pointer(hdr)), whSize)
 	if code == 0 {
 		code, _, _ = waveInAdd.Call(handle, uintptr(unsafe.Pointer(hdr)), whSize)
 	}
@@ -248,10 +234,10 @@ func startProbe(key string) (func() float64, error) {
 	}
 	return func() float64 {
 		clean()
-		n := int(hdr.Recorded) / 4
+		n := int(hdr.Recorded) / (channels * 2)
 		var re, im, best float64
-		for i := 0; i < n && i*2 < len(data); i++ {
-			value := float64(data[2*i]) / 32768
+		for i := 0; i < n && i*channels < len(data); i++ {
+			value := float64(data[channels*i]) / 32768
 			phase := 2 * math.Pi * 997 * float64(i) / rate
 			re += value * math.Cos(phase)
 			im += value * math.Sin(phase)

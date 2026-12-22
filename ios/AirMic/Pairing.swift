@@ -52,12 +52,10 @@ struct Pairing: Sendable {
               let url = URL(string: "wss://\(ip):\(port)/audio") else { throw invalid }
         let octets = ip.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
         guard octets.count == 4, octets.map({ String($0) }).joined(separator: ".") == ip else { throw invalid }
-        let a = octets[0], b = octets[1], c = octets[2]
-        let tail = a == 100 && (64...127).contains(b) &&
-            !(b == 100 && (c == 0 || c == 100)) && !(b == 115 && (c == 92 || c == 93))
+        let a = octets[0], b = octets[1]
         guard a == 10 || (a == 192 && b == 168) || (a == 172 && (16...31).contains(b)) ||
-                (a == 169 && b == 254) || tail else {
-            throw BridgeError("仅支持局域网或 Tailscale 专用网络地址。")
+                (a == 169 && b == 254) else {
+            throw BridgeError("请使用局域网地址或完整的跨网配对链接。")
         }
         let parts = fragment.split(separator: ".")
         let base64 = String(parts[1]).replacingOccurrences(of: "-", with: "+")

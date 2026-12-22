@@ -67,7 +67,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
                 pen.setColor(0xb0060d17);pen.setStyle(Paint.Style.FILL);
                 c.drawRect(0,0,w,t,pen);c.drawRect(0,b,w,h,pen);
                 c.drawRect(0,t,l,b,pen);c.drawRect(w-l,t,w,b,pen);
-                pen.setStyle(Paint.Style.STROKE);pen.setColor(0xff84ebe0);pen.setStrokeWidth(dp(2));
+                pen.setStyle(Paint.Style.STROKE);pen.setColor(0xffff91bc);pen.setStrokeWidth(dp(2));
                 c.drawRoundRect(new RectF(l,t,w-l,b),dp(15),dp(15),pen);
             }
         },new FrameLayout.LayoutParams(-1,-1));

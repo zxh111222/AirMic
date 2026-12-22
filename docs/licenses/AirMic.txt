@@ -14,10 +14,10 @@ for more details.
 The complete GNU GPL version 3 is in the repository's LICENSE file and
 in GPL-3.0.txt in the built packages. Corresponding source, build scripts
 and installation documentation for this release are available at
-https://github.com/zxh111222/AirMic/tree/v1.1.0
-https://github.com/zxh111222/AirMic/releases/tag/v1.1.0
+https://github.com/zxh111222/AirMic/tree/v1.2.0
+https://github.com/zxh111222/AirMic/releases/tag/v1.2.0
 
 Third-party libraries and assets retain their respective notices and
-licenses, included alongside this file. Cloudflare Tunnel, Tailscale and virtual audio
+licenses, included alongside this file. Cloudflare Tunnel and virtual audio
 drivers are installed separately. Cloudflared is an optional external tool.
 https://github.com/cloudflare/cloudflared

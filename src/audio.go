@@ -28,6 +28,7 @@ type device struct {
 type routeList struct {
 	Devices []device `json:"devices"`
 	Default string   `json:"input"`
+	Setup   string   `json:"setup,omitempty"`
 }
 type audioSink interface {
 	// Blocks until the underlying output has space. Never falls back to speakers.

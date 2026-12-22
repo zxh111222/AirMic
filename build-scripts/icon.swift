@@ -1,5 +1,5 @@
 // Packages the supplied full-bleed icon into a masked macOS .iconset.
-// Usage: swift build-scripts/icon.swift design/airmic.png path/to/AirMic.iconset
+// Usage: swift build-scripts/icon.swift design/rose.png path/to/AirMic.iconset
 import AppKit
 let args = CommandLine.arguments
 let source = NSImage(contentsOfFile: args[1])!

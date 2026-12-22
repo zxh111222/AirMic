@@ -34,10 +34,13 @@ function sync(){
   const live=active(),joining=phase==='joining',paused=phase==='paused';
   const start=!!target;
   $('mobile').dataset.state=phase;
-  text('target',host||target||'声桥 AirMic');
+  text('target',host||target||'');
+  show('targetRow',start);
+  $('mobile').classList.toggle('active',live);
+  $('mobile').classList.toggle('manual',manual&&!live&&!joining);
   $('targetDot').className='dot'+(paused||remoteMute?' muted':!start?' off':live?' live':'');
-  let heading=start?'准备就绪':'连接电脑';
-  let detail=start?(manual?'先填写配对码，再点按麦克风。':'点按下方麦克风开始传音'):'扫描接收端的二维码';
+  let heading=start?(manual?'输入配对码':'准备就绪'):'连接电脑';
+  let detail=start?(manual?'配对后即可使用手机麦克风':'轻点麦克风，把声音传给电脑'):'在电脑上选择「局域网」或「跨网连接」';
   let glyphName=start?'mic':'scan-line',label=start?'开始传音':'扫码配对';
   if(cloudPage&&!start){
     detail='用相机扫描电脑上的二维码，或粘贴完整链接';

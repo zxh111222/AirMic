@@ -45,7 +45,7 @@ final class Pairing {
         if(!match.matches()) throw new IllegalArgumentException("请扫描声桥接收页上的配对码，或粘贴完整链接。");
         ip=match.group(1);
         int port=Integer.parseInt(match.group(2));
-        if(!allowed(ip)||port<1024||port>65535) throw new IllegalArgumentException("仅支持局域网或 Tailscale 私网地址。");
+        if(!allowed(ip)||port<1024||port>65535) throw new IllegalArgumentException("请使用局域网地址或完整的跨网配对链接。");
         address=ip+":"+port;
         token=match.group(3);
         pin=Base64.getUrlDecoder().decode(match.group(4));
@@ -61,8 +61,7 @@ final class Pairing {
             n[i]=Integer.parseInt(parts[i]);if(n[i]>255)return false;
         }
         return n[0]==10 || n[0]==192&&n[1]==168 || n[0]==172&&n[1]>=16&&n[1]<=31 ||
-            n[0]==169&&n[1]==254 || n[0]==100&&n[1]>=64&&n[1]<=127&&
-            !(n[1]==100&&(n[2]==0||n[2]==100)) && !(n[1]==115&&(n[2]==92||n[2]==93));
+            n[0]==169&&n[1]==254;
     }
     SSLSocketFactory tls() throws Exception{
         if(cloudKey!=null)return (SSLSocketFactory)SSLSocketFactory.getDefault();

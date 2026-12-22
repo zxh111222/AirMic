@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,39 @@ import (
 )
 
 const testHost = "mic.example.com"
+
+func TestRemoteReceptionNeedsLocalMacProfile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(cloudDir(dir), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cloudDir(dir), "hostname"), []byte(testHost), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h, err := newHub(dir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := h.state()
+	for _, mode := range []string{"fixed", "quick"} {
+		if h.startCloud(mode, testHost) == nil || h.state().Link != before.Link || h.state().Remote {
+			t.Fatal("an unconfigured installation must stay on the LAN")
+		}
+	}
+	// The presence of the local files is enough to display the entry point.
+	// No actual connector runs here. Credentials are checked during activation.
+	if err := os.WriteFile(filepath.Join(cloudDir(dir), "tunnel.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	profile := savedCloudHost(dir)
+	if (runtime.GOOS == "darwin") != (profile == testHost) {
+		t.Fatal("local profile must only enable remote reception on macOS")
+	}
+	// Receiving restrictions must not shrink the set of supported senders.
+	if _, err := parseLink("https://" + testHost + "/#am1." + randomString(32)); err != nil {
+		t.Fatal("remote sending unavailable", err)
+	}
+}
 
 func fakeCloud(t *testing.T) (*hub, *testSink, *httptest.Server) {
 	t.Helper()
@@ -77,7 +111,7 @@ func TestCloudDelayIsIndependent(t *testing.T) {
 func TestPublicOriginIsolation(t *testing.T) {
 	h, _, ts := fakeCloud(t)
 	state := h.state()
-	if state.Pin != "" || state.APK || state.WebLink != "" || state.Offline || !state.Remote || !strings.HasPrefix(state.Link, "https://"+testHost+"/#am1.") {
+	if state.Pin != "" || state.APK || state.Offline || !state.Remote || !strings.HasPrefix(state.Link, "https://"+testHost+"/#am1.") {
 		t.Fatal("unexpected public state")
 	}
 	for _, tc := range []struct {
@@ -230,7 +264,7 @@ func TestLiveCloud(t *testing.T) {
 	sink := &testSink{}
 	h.hostname = "AirMic"
 	h.cfg.Device = "test"
-	h.routes = routeList{[]device{{"test", "test", "test", true}}, "test"}
+	h.routes = routeList{Devices: []device{{"test", "test", "test", true}}, Default: "test"}
 	h.factory = func(id string) (audioSink, error) { return sink, nil }
 	h.configDir = dir
 	h.fixedHost = host

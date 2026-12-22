@@ -17,7 +17,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.rootViewController = MicrophoneScreen()
-        window.overrideUserInterfaceStyle = .dark
+        window.overrideUserInterfaceStyle = .light
+        window.tintColor = UIColor(red: 201/255, green: 40/255, blue: 101/255, alpha: 1)
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -60,11 +61,11 @@ final class MicrophoneScreen: UIViewController, WKNavigationDelegate {
     private var lastFrame = ContinuousClock.now
     private var watchdog: Timer?
     private var active: Bool { viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive }
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 11/255, green: 18/255, blue: 25/255, alpha: 1)
+        view.backgroundColor = UIColor(red: 1, green: 251/255, blue: 253/255, alpha: 1)
         let config = WKWebViewConfiguration()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         let handler = Commands()

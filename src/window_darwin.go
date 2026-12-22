@@ -13,10 +13,8 @@ import (
 	"unsafe"
 )
 
-func tailCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = append(os.Environ(), "TAILSCALE_BE_CLI=1")
-	return cmd
+func connectorCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, path, args...)
 }
 
 func runWindow(url string) {
@@ -47,8 +45,6 @@ func openSettings(action string) error {
 	switch action {
 	case "cloudflare":
 		url = "https://developers.cloudflare.com/tunnel/"
-	case "tailscale":
-		url = "https://tailscale.com/download"
 	case "driver":
 		url = "https://existential.audio/blackhole/"
 	case "permissions":

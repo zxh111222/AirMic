@@ -20,7 +20,7 @@ static NSMenuItem *entry(NSMenu *menu,NSString *name,SEL action,NSString *key,id
 }
 @implementation AirWindow
 - (void)applicationDidFinishLaunching:(NSNotification *)note{
-    [NSApp setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+    [NSApp setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]];
     NSMenu *main=[[[NSMenu alloc] init] autorelease];
     NSMenu *app=[[[NSMenu alloc] initWithTitle:@"声桥"] autorelease];
     [main addItemWithTitle:@"声桥" action:nil keyEquivalent:@""].submenu=app;
@@ -56,14 +56,14 @@ static NSMenuItem *entry(NSMenu *menu,NSString *name,SEL action,NSString *key,id
     self.item.menu=bar;
     [self updateStatus:0];
     NSRect visible=NSScreen.mainScreen.visibleFrame;
-    NSRect frame=NSMakeRect(0,0,MIN(842,visible.size.width-40),MIN(526,visible.size.height-65));
+    NSRect frame=NSMakeRect(0,0,MIN(860,visible.size.width-40),MIN(554,visible.size.height-65));
     self.window=[[[NSWindow alloc]initWithContentRect:frame styleMask:
         NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable
         backing:NSBackingStoreBuffered defer:NO]autorelease];
     self.window.releasedWhenClosed=NO;
     self.window.title=@"声桥 AirMic";
     self.window.titlebarAppearsTransparent=YES;
-    self.window.backgroundColor=[NSColor colorWithSRGBRed:0.039 green:0.067 blue:0.094 alpha:1];
+    self.window.backgroundColor=[NSColor colorWithSRGBRed:1.0 green:0.988 blue:0.993 alpha:1];
     self.window.contentMinSize=NSMakeSize(716,466);
     self.window.delegate=self;
     WKWebViewConfiguration *cfg=[[[WKWebViewConfiguration alloc]init] autorelease];
@@ -83,7 +83,7 @@ static NSMenuItem *entry(NSMenu *menu,NSString *name,SEL action,NSString *key,id
     self.state=value;
     NSString *name=@[@"waveform",@"waveform.circle.fill",@"mic.slash.fill",@"pause.circle",@"sun.max"][value];
     self.item.button.image=[NSImage imageWithSystemSymbolName:name accessibilityDescription:@"声桥"];
-    self.item.button.contentTintColor=value==1?[NSColor systemMintColor]:nil;
+    self.item.button.contentTintColor=value==1?[NSColor systemPinkColor]:nil;
     self.statusLabel.title=@[@"声桥 · 等待连接",@"声桥 · 正在传输",@"声桥 · 已静音",@"声桥 · 已暂停接收",@"声桥 · 保持唤醒"][value];
     self.muteButton.hidden=self.disconnectButton.hidden=(value!=1&&value!=2);
 }
